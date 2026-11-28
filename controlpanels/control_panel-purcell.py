@@ -2085,37 +2085,14 @@ if __name__ == "__main__":
         for nv_pixel_coords in pixel_coords_list
     ]
 
-    # print(red_coords_list)
-    # print(green_coords_list)
-    # sys.exit()
     print(f"Number of NVs: {len(pixel_coords_list)}")
     print(f"Reference NV:{pixel_coords_list[0]}")
     print(f"Green Laser Coordinates: {green_coords_list[0]}")
     print(f"Red Laser Coordinates: {red_coords_list[0]}")
-
-    # --------------------------------------------------
-    # Print min/max of pixel, green AOD, and red AOD coords
-    # --------------------------------------------------
-    # green_arr = np.asarray(green_coords_list, dtype=float)
-    # red_arr = np.asarray(red_coords_list, dtype=float)
-
-    # print("green fx range:", green_arr[:, 0].min(), green_arr[:, 0].max())
-    # print("green fy range:", green_arr[:, 1].min(), green_arr[:, 1].max())
-    # print("red fx range:", red_arr[:, 0].min(), red_arr[:, 0].max())
-    # print("red fy range:", red_arr[:, 1].min(), red_arr[:, 1].max())
-
+    # print(red_coords_list)
+    # print(green_coords_list)
     # sys.exit()
-    # pixel_coords_list =[
-    #     [134.109, 143.097],
-    # ]
-    # green_coords_list = [
-    #     [103.343, 101.662],
-    # ]
-    # red_coords_list = [
-    #     [71.675, 71.007],
-    # ]
-
-
+    
     # # ref parameters for -0.1 layer
     # pixel_coords_list =[
     #     [151.893, 147.049],
@@ -2247,9 +2224,7 @@ if __name__ == "__main__":
     nv_list[0].representative = True
     repr_nv_sig = widefield.get_repr_nv_sig(nv_list)
     nv_sig = widefield.get_repr_nv_sig(nv_list)
-    # print(f"Created NV: {nv_sig.name}, Coords: {nv_sig.coords}")
-    # nv_sig.expected_counts =  3093.0
-    nv_sig.expected_counts = 850.0 
+    nv_sig.expected_counts = 800.0 
     # nv_list = nv_list[::-1]  # flipping the order of NVs
     # nv_list = nv_list[:100]
     print(f"length of NVs list:{len(nv_list)}")
@@ -2292,7 +2267,7 @@ if __name__ == "__main__":
         # )
         
         
-        # do_compensate_for_drift(nv_sig)
+        do_compensate_for_drift(nv_sig)
 
         # try:
         #     # do_rqs_16k7(nv_list)
@@ -2302,7 +2277,7 @@ if __name__ == "__main__":
         #     traceback.print_exc()
         #     raise
         
-        do_widefield_image_sample(nv_sig, 50)  #yellow
+        # do_widefield_image_sample(nv_sig, 50)  #yellow
         # do_widefield_image_sample(nv_sig, 400)
 
         # for nv in nv_list: 
