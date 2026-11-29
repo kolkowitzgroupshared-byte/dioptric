@@ -73,6 +73,7 @@ from majorroutines.widefield import (
     rqs_c13_random_x,
     rqs_multisine,
     rqs_c13_bath,
+    rqs_c13_correlation,
     xy_tone,
     pi_pair_check
 )
@@ -1064,6 +1065,61 @@ def do_rqs_c13_random_x(nv_list):
             readout="cos",
         )
         
+def do_rqs_c13_correlation(
+    nv_list,
+    *,
+    duration_us=6.0,
+    n_pi=2,
+    n_masks=2,
+    lag_ns=None,
+    pairs=None,
+    num_reps=2,
+    num_runs=200,
+    num_iterations=5,
+    timing_verified=None,
+    wait_corrections_cc=None,
+    wait_corrections_s_cc=None,
+    lag_correction_cc=None,
+    **kwargs,
+):
+    # Correlation delay: 0.2–40.2 us, spacing 800 ns
+    if lag_ns is None:
+        lag_ns = np.arange(200, 20201, 800)
+
+    # Periodic and randomized correlations
+    if pairs is None:
+        pairs = [
+            ("R1", "R2"),
+        ]
+
+    for ind in range(num_iterations):
+        print(f"\nAcquisition {ind + 1}/{num_iterations}")
+        do_widefield_image_sample(nv_sig, 50)
+        rqs_c13_correlation.main(
+            nv_list=nv_list,
+
+            # Sensing blocks
+            duration_us=duration_us,
+            n_pi=n_pi,
+            n_masks=n_masks,
+
+            # Correlation scan
+            lag_ns=lag_ns,
+            pairs=pairs,
+
+            # Acquisition
+            num_reps=num_reps,
+            num_runs=num_runs,
+            uwave_ind_list=(1,),
+
+            # OPX timing calibration
+            timing_verified=timing_verified,
+            wait_corrections_cc=wait_corrections_cc,
+            wait_corrections_s_cc=wait_corrections_s_cc,
+            lag_correction_cc=lag_correction_cc,
+
+            **kwargs,
+        )
 
 def do_rqs_multisine(nv_list):
     for _ in range(2):
@@ -2277,7 +2333,7 @@ if __name__ == "__main__":
         #     traceback.print_exc()
         #     raise
         
-        # do_widefield_image_sample(nv_sig, 50)  #yellow
+        do_widefield_image_sample(nv_sig, 50)  #yellow
         # do_widefield_image_sample(nv_sig, 400)
 
         # for nv in nv_list: 
@@ -2397,6 +2453,8 @@ if __name__ == "__main__":
         # do_rqs_c13_random_x(nv_list)
         # do_rqs_c13_bath(nv_list)
         # do_rqs_multisine(nv_list)
+        do_rqs_c13_correlation(nv_list)
+        # The two-pulse chain-1 pilot uses measured R/S timing corrections automatically.
         
         # do_calibrate_iq_delay(nv_list)
         # do_power_rabi(nv_list)
