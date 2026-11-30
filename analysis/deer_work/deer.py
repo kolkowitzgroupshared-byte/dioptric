@@ -617,8 +617,7 @@ if __name__ == "__main__":
     print("\n" + "=" * 80)
     print("CONCENTRATION ESTIMATION GUIDE")
     print("=" * 80)
-    print(
-        """
+    print("""
 For Element Six CVD diamond with ingrown P1:
 
 Typical P1 densities (nitrogen concentration):
@@ -648,8 +647,7 @@ To estimate YOUR sample's P1 density:
 
 The concentration parameter in the simulation is relative. Scale it to match
 your experimental spectrum, then use the relationships above for absolute values.
-    """
-    )
+    """)
 
     print("=" * 80)
     print("Simulation complete! Check the plots and data files.")
