@@ -1074,7 +1074,7 @@ def do_rqs_c13_correlation(
     lag_ns=None,
     pairs=None,
     num_reps=2,
-    num_runs=200,
+    num_runs=100,
     num_iterations=5,
     timing_verified=None,
     wait_corrections_cc=None,
@@ -2333,7 +2333,7 @@ if __name__ == "__main__":
         #     traceback.print_exc()
         #     raise
         
-        # do_widefield_image_sample(nv_sig, 50)  #yellow
+        do_widefield_image_sample(nv_sig, 50)  #yellow
         # do_widefield_image_sample(nv_sig, 400)
 
         # for nv in nv_list: 
