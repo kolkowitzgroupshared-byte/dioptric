@@ -1084,7 +1084,7 @@ def do_rqs_c13_correlation(
 ):
     # Correlation delay: 0.2–40.2 us, spacing 800 ns
     if lag_ns is None:
-        lag_ns = np.arange(200, 20201, 800)
+        lag_ns = np.arange(200, 60201, 1000)
 
     # Periodic and randomized correlations
     if pairs is None:
@@ -2115,7 +2115,7 @@ if __name__ == "__main__":
     magnet_angle = 90
     date_str = "2026_10_02"
     sample_coords = [0.1, 0.0]
-    z_coord = -0.4   
+    z_coord = -0.6   
     
     config = common.get_config_dict()
     file_path = config["SpatialCalibrations"]["active_nv_coords_path"]
@@ -2333,7 +2333,7 @@ if __name__ == "__main__":
         #     traceback.print_exc()
         #     raise
         
-        do_widefield_image_sample(nv_sig, 50)  #yellow
+        # do_widefield_image_sample(nv_sig, 50)  #yellow
         # do_widefield_image_sample(nv_sig, 400)
 
         # for nv in nv_list: 
