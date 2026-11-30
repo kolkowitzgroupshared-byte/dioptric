@@ -97,14 +97,20 @@ if __name__ == "__main__":
     kpl.init_kplotlib()
     # Load the image array (replace this with your own method for loading image data)
     data = dm.get_raw_data(
-        file_stem="2026_11_26-14_09_06-johnson-nv0_2026_10_02", load_npz=True
+        file_stem="2026_11_30-12_47_29-johnson-nv0_2026_10_02", load_npz=True
     )
     img_array = np.array(data["img_array"])
     fig, ax = plt.subplots()
     img_plot = kpl.imshow(ax, img_array, cbar_label="Photons")
     plt.show(block=True)
     # List of initial peak yellow coordinates
-    initial_peaks = np.array([[33.532, 32.355], [96.177, 276.129], [274.886, 101.128]])
+    initial_peaks = np.array( 
+        [
+            [ 33.852,  32.637],
+            [ 96.224, 275.617],
+            [274.527, 101.171],
+        ]
+        )
     
     # red calibration
     # initial_peaks = np.array([[123.486, 9.115], [16.951, 242.751], [237.556, 240.186]])
@@ -117,8 +123,10 @@ if __name__ == "__main__":
         coords, _ = fit_gaussian_2d_local(img_array, peak, size=2)
         optimized_coords.append(coords)
 
-    optimized_coords = np.array(optimized_coords)
     # Print optimized peak coordinates rounded to three digits
-    print("Optimized peak coordinates (3 digits):", optimized_coords.tolist())
+    print("calibration_coords_nuvu = [")
+    for x, y in optimized_coords:
+        print(f"    [{x:7.3f}, {y:7.3f}],")
+    print("]")
     # Plot the fitting results and save the figure
     plot_fitting(img_array, initial_peaks, optimized_coords)

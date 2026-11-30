@@ -2333,7 +2333,7 @@ if __name__ == "__main__":
         #     traceback.print_exc()
         #     raise
         
-        do_widefield_image_sample(nv_sig, 50)  #yellow
+        # do_widefield_image_sample(nv_sig, 50) 
         # do_widefield_image_sample(nv_sig, 400)
 
         # for nv in nv_list: 
