@@ -48,7 +48,7 @@ def test():
                 assert abs(out-np.sin(pa)*np.sin(pb))<1e-12
     print("PASS ideal phase algebra (even and odd all-X)",flush=True)
 def test_analysis():
-    from analysis.sc_rqs_c13_correlation import extract,spectrum
+    from analysis.sc_rqs_work.sc_rqs_c13_correlation import extract,spectrum
     p=build_protocol(duration_us=6,n_pi=4,n_masks=2,bank_size=256)
     assert p["lag_nyquist_hz"]>p["nominal_target_max_hz"]
     p=build_protocol(duration_us=60,n_pi=4,n_masks=2,bank_size=256,

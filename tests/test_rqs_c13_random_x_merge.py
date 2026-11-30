@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np
 from majorroutines.widefield.rqs_c13 import build_protocol
-from analysis.sc_rqs_c13_random_x_estimator import _pool_different_masks
+from analysis.sc_rqs_work.sc_rqs_c13_random_x_estimator import _pool_different_masks
 
 
 def fake(seed):

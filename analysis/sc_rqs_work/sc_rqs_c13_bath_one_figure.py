@@ -27,10 +27,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from scipy.stats import spearmanr
-from analysis.sc_rqs_c13_analysis import _load_file
-from analysis.sc_rqs_c13_bath_analysis import _latest, load_file, _resolve
-from analysis.sc_rqs_c13_bath_pilot import run_normalized
-from analysis.rqs_c13_bath_models import filter_bins
+from analysis.sc_rqs_work.sc_rqs_c13_analysis import _load_file
+from analysis.sc_rqs_work.sc_rqs_c13_bath_analysis import _latest, load_file, _resolve
+from analysis.sc_rqs_work.sc_rqs_c13_bath_pilot import run_normalized
+from analysis.sc_rqs_work.rqs_c13_bath_models import filter_bins
 
 
 def _median(arr, axis=None):
