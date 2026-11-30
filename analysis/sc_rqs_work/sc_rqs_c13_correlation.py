@@ -53,7 +53,7 @@ def spectrum(G,lags_ns):
 
 
 def main(source,min_reference=2.5):
-    from analysis.sc_rqs_c13_analysis import _load_file
+    from analysis.sc_rqs_work.sc_rqs_c13_analysis import _load_file
     from utils import data_manager as dm
     import matplotlib
     matplotlib.use("Agg")

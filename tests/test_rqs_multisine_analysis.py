@@ -3,7 +3,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np
 from utils.rqs_multisine_core import compile_bank,choose_masks,estimate
-from analysis.sc_rqs_multisine_analysis import analyze
+from analysis.sc_rqs_work.sc_rqs_multisine_analysis import analyze
 import tempfile
 
 def test():

@@ -24,9 +24,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
-from analysis.sc_rqs_c13_bath_analysis import _latest,load_file
-from analysis.sc_rqs_c13_analysis import _load_file
-from analysis.rqs_c13_bath_models import filter_bins
+from analysis.sc_rqs_work.sc_rqs_c13_bath_analysis import _latest,load_file
+from analysis.sc_rqs_work.sc_rqs_c13_analysis import _load_file
+from analysis.sc_rqs_work.rqs_c13_bath_models import filter_bins
 
 
 def run_normalized(arr,ref_min):

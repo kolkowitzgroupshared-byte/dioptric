@@ -5,8 +5,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import tempfile,json
 import numpy as np
 from utils.rqs_multisine_core import compile_bank
-from analysis.sc_rqs_c13_bath_analysis import load_file,pool_files,analyze
-from analysis.rqs_c13_bath_models import filter_bins
+from analysis.sc_rqs_work.sc_rqs_c13_bath_analysis import load_file,pool_files,analyze
+from analysis.sc_rqs_work.rqs_c13_bath_models import filter_bins
 
 
 def build(seed,base):

@@ -26,8 +26,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
-from analysis.sc_rqs_c13_analysis import _load_file
-from analysis.rqs_c13_bath_models import (
+from analysis.sc_rqs_work.sc_rqs_c13_analysis import _load_file
+from analysis.sc_rqs_work.rqs_c13_bath_models import (
     filter_bins,toggling_filter,compare_models,heldout_cv,
     quantum_c13_coherence,quantum_fit_candidate)
 
@@ -502,14 +502,14 @@ def main():
     if args.one_figure_only:
         if len(files)!=1:
             ap.error("--one-figure-only requires exactly one input dataset")
-        from analysis.sc_rqs_c13_bath_one_figure import create_figure
+        from analysis.sc_rqs_work.sc_rqs_c13_bath_one_figure import create_figure
         create_figure(files[0],min_reference=max(2.5,args.reference_min),
                       outdir=args.outdir)
         return
     d=pool_files([load_file(f,args.reference_min) for f in files])
     analyze(d,outdir=args.outdir,per_nv=args.per_nv,quantum_nv=args.quantum_nv)
     if len(files)==1:
-        from analysis.sc_rqs_c13_bath_one_figure import create_figure
+        from analysis.sc_rqs_work.sc_rqs_c13_bath_one_figure import create_figure
         create_figure(files[0],min_reference=max(2.5,args.reference_min),
                       outdir=args.outdir)
     else:

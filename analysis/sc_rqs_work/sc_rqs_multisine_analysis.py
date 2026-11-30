@@ -21,7 +21,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from utils.rqs_multisine_core import Bank,estimate
-from analysis.sc_rqs_c13_analysis import _load_file
+from analysis.sc_rqs_work.sc_rqs_c13_analysis import _load_file
 
 SOURCE_ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\rqs_multisine")
 

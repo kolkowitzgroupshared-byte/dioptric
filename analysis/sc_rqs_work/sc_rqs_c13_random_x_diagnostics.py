@@ -23,10 +23,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 from scipy.optimize import nnls
-from analysis.sc_rqs_c13_random_x_estimator import (
+from analysis.sc_rqs_work.sc_rqs_c13_random_x_estimator import (
     _latest_source,_load,_pool_different_masks,filter_design,noise_fit
 )
-from analysis.sc_rqs_c13_analysis import _filter_power
+from analysis.sc_rqs_work.sc_rqs_c13_analysis import _filter_power
 warnings.filterwarnings("ignore",category=RuntimeWarning)
 
 
@@ -102,7 +102,7 @@ def fit_with_cv(c,F,D,group):
 
 
 def get_data(sources,reference_cut=2.5):
-    from analysis.sc_rqs_c13_random_x_estimator import _resolve_source
+    from analysis.sc_rqs_work.sc_rqs_c13_random_x_estimator import _resolve_source
     data=[_load(_resolve_source(x),min_ref=reference_cut) for x in sources]
     if len(data)==1:return data[0]
     return _pool_different_masks(data)

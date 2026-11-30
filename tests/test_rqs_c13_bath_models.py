@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np
 from utils.rqs_multisine_core import compile_bank
-from analysis.rqs_c13_bath_models import (
+from analysis.sc_rqs_work.rqs_c13_bath_models import (
     toggling_filter,filter_bins,compare_models,heldout_cv,
     quantum_c13_coherence,
 )
