@@ -6,7 +6,7 @@ import json
 import tempfile
 import numpy as np
 from majorroutines.widefield.rqs_c13 import build_protocol
-from analysis import sc_rqs_c13_random_x_estimator as estimator
+from analysis.sc_rqs_work import sc_rqs_c13_random_x_estimator as estimator
 
 
 def test():

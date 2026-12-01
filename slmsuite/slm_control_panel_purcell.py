@@ -9,6 +9,8 @@ Created on Spring, 2024
 
 import os
 import sys
+import ctypes
+import time 
 import warnings
 from datetime import datetime
 from pathlib import Path
@@ -22,7 +24,6 @@ import numpy as np
 
 from utils import common
 from utils import data_manager as dm
-# Generate a phase .gif
 from IPython.display import Image
 
 from slmsuite.hardware.cameras.thorlabs import ThorCam
@@ -30,8 +31,6 @@ from slmsuite.hardware.cameraslms import FourierSLM
 from slmsuite.hardware.slms.thorlabs import ThorSLM
 from slmsuite.holography import analysis, toolbox
 from slmsuite.holography.algorithms import SpotHologram
-
-from slmsuite.nv_coords_weights_reorder_reassign import curve_extreme_weights_simple
 
 warnings.filterwarnings("ignore")
 mpl.rc("image", cmap="Blues")
@@ -77,12 +76,10 @@ def cam_plot():
     plt.show()
 
     # # Save the image
-
     file_path = r"slmsuite\cam_image"
-    num_nvs = len(nuvu_pixel_coords)
     now = datetime.now()
     date_time_str = now.strftime("%Y%m%d_%H%M%S")
-    filename = f"slm_generated_spots_{num_nvs}nvs_{date_time_str}.npy"
+    filename = f"slm_generated_spots_{date_time_str}.npy"
     # Save the phase data
     save(img, file_path, filename)
     print(f"Image saved at {file_path}")
@@ -95,7 +92,7 @@ def blaze(vector_deg=(0.2, 0.2)):
     plot_phase(blaze_phase, title="Blaze at {} deg".format(vector_deg))
 
 
-# region "calibration"
+# region "calibration functions"
 def fourier_calibration():
     cam.set_exposure(0.0001)  # Increase exposure because power will be split many ways
     fs.fourier_calibrate(
@@ -147,48 +144,9 @@ def wavefront_calibration():
     )
     calibration_file = fs.save_wavefront_calibration(path=str(output_dir))
     print("Wavefront calibration saved to:", calibration_file)
-
-
-def load_fourier_calibration():
-    calibration_file_path = (
-        # "slmsuite/fourier_calibration/26438-SLM-fourier-calibration_00003.h5"
-        # "slmsuite/fourier_calibration/26438-SLM-fourier-calibration_00006.h5"
-        # "slmsuite/fourier_calibration/26438-SLM-fourier-calibration_00008.h5"
-        "calibrations/purcell/current/slm_fourier.h5"
-    )
     
-    fs.load_fourier_calibration(calibration_file_path)
-    print(fs.fourier_calibration)
-    print("Fourier calibration loaded from:", calibration_file_path)
-
-
-def load_wavefront_calibration():
-    calibration_file_path = (
-        "slmsuite/wavefront_calibration/26438-SLM-wavefront-calibration_00004.h5"
-    )
-    fs.load_wavefront_calibration(calibration_file_path)
-    print("Wavefront calibration loaded from:", calibration_file_path)
-
-
-def evaluate_uniformity(vectors=None, size=25):
-    # Set exposure and capture image
-    cam.set_exposure(0.001)
-    img = cam.get_image()
-    # Extract subimages
-    if vectors is None:
-        subimages = analysis.take(img, vectors=None, size=size)
-    else:
-        subimages = analysis.take(img, vectors=vectors, size=size)
-
-    # Plot subimages
-    analysis.take_plot(subimages)
-    # Normalize subimages and compute powers
-    powers = analysis.image_normalization(subimages)
-    # Plot histogram of powers
-    plt.hist(powers / np.mean(powers))
-    plt.show()
-
-
+    
+# region "phase patterns"
 def circles():
     # cam.set_exposure(0.1)
 
@@ -229,15 +187,15 @@ def circles():
     phase = hologram.extract_phase()
     slm.write(phase, settle=True)
     
-    file_path = r"slmsuite\phase"
-    now = datetime.now()
-    date_time_str = now.strftime("%Y%m%d_%H%M%S")  # Format: YYYYMMDD_HHMMSS
-    filename = f"slm_calibration_circle_{date_time_str}.npy"
-    # Save the phase data
-    save(phase, file_path, filename)
+    ### save the phase data
+    # file_path = r"slmsuite\phase"
+    # now = datetime.now()
+    # date_time_str = now.strftime("%Y%m%d_%H%M%S")  # Format: YYYYMMDD_HHMMSS
+    # filename = f"slm_calibration_circle_{date_time_str}.npy"
+    # # Save the phase data
+    # save(phase, file_path, filename)
     # cam_plot()
 
-# region "nv phase calulation"
 def calibration_triangle():
     # Define parameters for the equilateral triangle
     center = (720, 530)  # Center of the triangle
@@ -268,78 +226,67 @@ def calibration_triangle():
 
     phase = hologram.extract_phase()
     slm.write(phase, settle=True)
-    file_path = r"slmsuite\phase"
-    now = datetime.now()
-    date_time_str = now.strftime("%Y%m%d_%H%M%S")  # Format: YYYYMMDD_HHMMSS
-    filename = f"slm_calibration_triangle_{date_time_str}.npy"
+    
+    ### save the phase data
+    # file_path = r"slmsuite\phase"
+    # now = datetime.now()
+    # date_time_str = now.strftime("%Y%m%d_%H%M%S")  # Format: YYYYMMDD_HHMMSS
+    # filename = f"slm_calibration_triangle_{date_time_str}.npy"
     # Save the phase data
-    save(phase, file_path, filename)
+    # save(phase, file_path, filename)
     # cam_plot()
     
-def nuvu2thorcam_calibration(coords):
-    """
-    Calibrates and transforms coordinates from the Nuvu camera's coordinate system
-    to the Thorlabs camera's coordinate system using an affine transformation.
-    """
-    # cal_coords_thorcam = np.array(
-    #     [[883.205,   640. ], [536.795,  640. ], [710., 340.]], dtype="float32"
-    # )
+# endregion
 
-    # cal_coords_nuvu = np.array(
-    #     [[338.04, 361.354], [311.711, 11.032], [18.043, 209.58]], dtype="float32"
-    # )
+# region Load calibration
+def load_fourier_calibration():
+    calibration_file_path = (
+        # "slmsuite/fourier_calibration/26438-SLM-fourier-calibration_00003.h5"
+        # "slmsuite/fourier_calibration/26438-SLM-fourier-calibration_00006.h5"
+        # "slmsuite/fourier_calibration/26438-SLM-fourier-calibration_00008.h5"
+        "calibrations/purcell/current/slm_fourier.h5"
+    )
     
-    cal_coords_thorcam = np.array(
-        [                
-            [848.56406461, 620.0],
-            [571.43593539, 620.0],
-            [710.0,        380.0],
-        ], dtype="float32"
+    fs.load_fourier_calibration(calibration_file_path)
+    print(fs.fourier_calibration)
+    print("Fourier calibration loaded from:", calibration_file_path)
+
+
+def load_wavefront_calibration():
+    calibration_file_path = (
+        "slmsuite/wavefront_calibration/26438-SLM-wavefront-calibration_00004.h5"
     )
+    fs.load_wavefront_calibration(calibration_file_path)
+    print("Wavefront calibration loaded from:", calibration_file_path)
+  
+# def nuvu2thorcam_slm(
+#     coords,
+#     calib_path="slmsuite/calibration/nuvu_to_thorcam_slm.npz",
+# ):
+#     data = np.load(calib_path, allow_pickle=True)
+#     M = np.asarray(data["M_nuvu_to_thorcam_slm"], dtype=np.float32)
+#     return apply_affine(M, coords)
 
-    cal_coords_nuvu = np.array(
-        [
-            [84.57, 7.014],
-            [92.258, 353.467],
-            [337.832, 184.63],
-        ], dtype="float32"
-    )
-    # Compute the affine transformation matrix
-    M = cv2.getAffineTransform(cal_coords_nuvu, cal_coords_thorcam)
-    # Append a column of ones to the input coordinates to facilitate affine transformation
-    ones_column = np.ones((coords.shape[0], 1))
-    coords_homogeneous = np.hstack((coords, ones_column))
-    thorcam_coords = np.dot(coords_homogeneous, M.T)
+def nuvu2thorcam_slm(coords):
+    """Transform Nuvu pixels to SLM-calibrated ThorCam pixels."""
+    config = common.get_config_dict()
+    cal = config["SpatialCalibrations"]
+    
+    src = np.asarray(cal["calibration_coords_nuvu"], dtype=np.float64)
+    dst = np.asarray(cal["calibration_coords_thorcam"], dtype=np.float64)
 
-    return thorcam_coords
+    # Fit affine transformation using all calibration points.
+    X = np.column_stack((src, np.ones(len(src))))
+    M = np.linalg.lstsq(X, dst, rcond=None)[0].T
 
-def apply_affine(M, coords):
-    coords = np.asarray(coords, dtype=np.float32)
+    # Transform NV coordinates.
+    coords = np.asarray(coords, dtype=np.float64)
+    return coords @ M[:, :2].T + M[:, 2]
 
-    single_point = False
-    if coords.ndim == 1:
-        coords = coords[None, :]
-        single_point = True
-
-    ones = np.ones((coords.shape[0], 1), dtype=np.float32)
-    coords_h = np.hstack([coords, ones])
-    out = coords_h @ M.T
-
-    if single_point:
-        return out[0]
-
-    return out
+# endregion
 
 
-def nuvu2thorcam_slm(
-    coords,
-    calib_path="slmsuite/calibration/nuvu_to_thorcam_slm.npz",
-):
-    data = np.load(calib_path, allow_pickle=True)
-    M = np.asarray(data["M_nuvu_to_thorcam_slm"], dtype=np.float32)
-    return apply_affine(M, coords)
-
-
+# nv phase computation
 def load_nv_coords():
     config = common.get_config_dict()
     file_path = config["SpatialCalibrations"]["active_nv_coords_path"]
@@ -349,27 +296,24 @@ def load_nv_coords():
     print(f"len of nv coords: {len(nv_coordinates)}")
     return nv_coordinates, spot_weights
 
-# ----------------------------
-# Load coordinates and weights
-# ----------------------------
-nuvu_pixel_coords, spot_weights = load_nv_coords()
-# Transform Nuvu coordinates to ThorCam coordinates
-thorcam_coords = nuvu2thorcam_slm(nuvu_pixel_coords)  # shape: (N, 2)
-thorcam_coords_xy = thorcam_coords.T                  # shape: (2, N)
-
-print("nuvu_pixel_coords shape:", nuvu_pixel_coords.shape)
-print("thorcam_coords shape:", thorcam_coords_xy.shape)
-print("spot_weights shape:", spot_weights.shape)
-print("spot weight min/max:", np.nanmin(spot_weights), np.nanmax(spot_weights))
-
-# sys.exit()
-
 def compute_and_write_nvs_phase():
+    # ----------------------------
+    # Load coordinates and weights
+    # ----------------------------
+    nuvu_pixel_coords, spot_weights = load_nv_coords()
+    # Transform Nuvu coordinates to ThorCam coordinates
+    thorcam_coords = nuvu2thorcam_slm(nuvu_pixel_coords)  # shape: (N, 2)
+    thorcam_coords_xy = thorcam_coords.T                  # shape: (2, N)
+    print("nuvu_pixel_coords shape:", nuvu_pixel_coords.shape)
+    print("thorcam_coords shape:", thorcam_coords_xy.shape)
+    print("spot_weights shape:", spot_weights.shape)
+    print("spot weight min/max:", np.nanmin(spot_weights), np.nanmax(spot_weights))
+    
     hologram = SpotHologram(
         shape=(4096, 2048),
         spot_vectors=thorcam_coords_xy,
         basis="ij",
-        # spot_amp=spot_weights,
+        spot_amp=spot_weights,
         cameraslm=fs,
     )
     # Precondition computationally
@@ -421,7 +365,9 @@ def save(data, path, filename):
     saved_path = dm.save_npy(data, file_path)
     print(f"Saved to {saved_path}")
     return saved_path
-    
+
+#endregion
+
 class DummyCamera:
     """
     Minimal Camera-like object for slmsuite CameraSLM/FourierSLM.
@@ -454,6 +400,37 @@ class DummyCamera:
         """
         self.closed = True
         print(f"DummyCamera {self.name} closed.")
+        
+def hold_pattern():
+#"""Keep the pattern on the SLM until "close" is typed.
+#The Thorlabs display window only repaints while this thread processes its Windows
+#messages. A plain input() blocks them, so the SLM can keep showing the window's black
+#background instead of the pattern. This loop processes the messages while it waits.
+#"""
+    import msvcrt
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    msg = wintypes.MSG()
+    typed = ""
+    print("Pattern displayed and held. Type close and press Enter to close.", flush=True)
+    while True:
+        while user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):  # 1 = PM_REMOVE
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
+        while msvcrt.kbhit():
+            char = msvcrt.getwche()
+            if char in ("\r", "\n"):
+                print(flush=True)
+                if typed.strip().lower() == "close":
+                    return
+                typed = ""
+                print("Still holding. Type close and press Enter to close.", flush=True)
+            elif char == "\b":
+                typed = typed[:-1]
+            else:
+                typed += char
+        time.sleep(0.02)
 
 try:
     slm = ThorSLM()
@@ -472,10 +449,10 @@ try:
     # wavefront_calibration()
     # load_wavefront_calibration()
     
-    compute_and_write_nvs_phase()
+    compute_and_write_nvs_phase()  # write all the NV coordinates 
     # write_pre_computed_nvs_phase()
     
-    # calibration_triangle()
+    # calibration_triangle()   # just for calibration we target only 3
     # write_pre_computed_triangle()
     
     # circles()
@@ -483,13 +460,13 @@ try:
     # smiley()
     # cam_plot()
     
-    input("Pattern displayed and held. Press Enter to close...")
+    hold_pattern()  # keeps the window repainting; type close + Enter to release the SLM
+    # input("Pattern displayed and held. Press Enter to close...")
 finally:
     print("Closing")
 
     if slm is not None:
         slm.close()
-
 
     if cam is not None:
         cam.close()

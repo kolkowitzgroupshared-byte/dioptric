@@ -1,15 +1,31 @@
+
 {
   "python.envFile": "${workspaceFolder}/.vscode/.env",
+
+  "python.defaultInterpreterPath": "${env:HOME}/miniforge3/envs/dioptric-arm64/bin/python",
+
   "python.analysis.extraPaths": [
     "${workspaceFolder}",
     "${workspaceFolder}/utils"
   ],
-  "python.defaultInterpreterPath": "C:\\Users\\saroj\\.conda\\envs\\dioptric\\python.exe",
+
+  "python.analysis.typeCheckingMode": "off",
+  "python.analysis.diagnosticMode": "openFilesOnly",
+  "python.analysis.autoImportCompletions": true,
+  "python.analysis.useLibraryCodeForTypes": true,
+  "python.analysis.autoSearchPaths": true,
+
   "python.terminal.activateEnvironment": true,
   "terminal.integrated.cwd": "${workspaceFolder}",
+
+  "terminal.integrated.env.osx": {
+    "PYTHONPATH": "${workspaceFolder}:${workspaceFolder}/utils"
+  },
+
   "terminal.integrated.env.windows": {
     "PYTHONPATH": "${workspaceFolder};${workspaceFolder}\\utils"
   },
+
   "python-envs.defaultEnvManager": "ms-python.python:conda",
   "python-envs.defaultPackageManager": "ms-python.python:conda"
 }

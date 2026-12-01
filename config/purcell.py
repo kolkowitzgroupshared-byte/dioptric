@@ -25,7 +25,6 @@ from utils.constants import (
 home = Path.home()
 
 # region Widefield calibration coords
-
 green_laser = "laser_INTE_520"
 yellow_laser = "laser_OPTO_589"
 red_laser = "laser_COBO_638"
@@ -38,15 +37,16 @@ calibration_coords_pixel = [
     [255.325, 177.995],    
 ]
 calibration_coords_green = [
-    [112.219, 119.456],
-    [100.56, 79.872],
-    [82.969, 92.342],
+    [112.204, 119.398],
+    [100.614, 79.875],
+    [83.01, 92.325],
 ]
 calibration_coords_red = [
-    [78.778, 85.622],
-    [69.614, 53.105],
-    [55.09, 62.918],
+    [78.767, 85.575],
+    [69.659, 53.108],
+    [55.123, 62.905],
 ]
+
 # Create the dictionaries using the provided lists
 calibration_coords_nv1 = {
     CoordsKey.PIXEL: calibration_coords_pixel[0],
@@ -66,16 +66,34 @@ calibration_coords_nv3 = {
     red_laser_aod: calibration_coords_red[2],
 }
 
-
 pixel_to_sample_affine_transformation_matrix = [
     [0.02470551, -0.00346857, -4.83284846],
     [0.00701627, 0.02788312, -6.73371684],
 ]
 
+# SLM–ThorCam–Nuvu spatial calibration
+# ThorCam target coordinates are fixed using the SLM Fourier calibration.
+# Generate these three spots using the SLM and measure their corresponding
+# positions on the Nuvu camera.
+# Update Nuvu coordinates after optical realignment.
+# Coordinates are [x, y], with matching point order.
+
+calibration_coords_thorcam = [
+    [841.24355653, 600.0],
+    [598.75644347, 600.0],
+    [720.0,        390.0],
+]
+
+calibration_coords_nuvu = [
+    [ 33.591,  31.996],
+    [ 96.224, 275.617],
+    [274.527, 101.171],
+]
 
 # endregion
+
+
 # region Base config
-# Add on to the default config
 config |= {
     ###
     "apd_indices": [0],  # APD indices for the tagger
@@ -141,16 +159,23 @@ config |= {
     ###
     "SpatialCalibrations": {
         "active_nv_coords_path": (
+            # "slmsuite/nv_blob_detection/nv_blob_564nvs_reordered.npz"
             # "slmsuite/nv_blob_detection/nv_blob_300nvs_reordered.npz"
             "slmsuite/nv_blob_detection/nv_blob_119nvs_reordered.npz"
-            # "slmsuite/nv_blob_detection/nv_blob_564nvs_reordered.npz"
         ),
+        
+        ### SLM / ThorCam / Nuvu calibration files
         "slm_fourier_calib_path": (
             "calibrations/purcell/current/slm_fourier.h5"
         ),
-        "nuvu_to_thorcam_slm_calib_path": (
-            "calibrations/purcell/current/nuvu_to_thorcam_slm.npz"
-        ),
+        "calibration_coords_thorcam": calibration_coords_thorcam,
+        "calibration_coords_nuvu": calibration_coords_nuvu,
+        
+        # "nuvu_to_thorcam_slm_calib_path": (
+        #     "calibrations/purcell/current/nuvu_to_thorcam_slm.npz"
+        # ),
+        
+        ### DMD / DLP6500 calibration files
         "dmd_zero_order_calib_path": (
             "calibrations/purcell/current/dmd_zero_order.npz"
         ),
@@ -184,10 +209,10 @@ config |= {
             1: {
                 "physical_name": "sig_gen_STAN_sg394_1",
                 "uwave_power": 11.0,
-                "frequency": 2.7924,
-                "rabi_period": 184, ## loop iq
-                "pi_pulse": 96, ## loop iq
-                "pi_on_2_pulse": 48, ## loop iq
+                "frequency": 2.79163, #2.7924,  # 2.79151 with the resonator
+                "rabi_period": 192, #184 ## loop iq
+                "pi_pulse": 92, #96, ## loop iq
+                "pi_on_2_pulse": 44,#48, ## loop iq
                 # "rabi_period": 180, ## loop
                 # "pi_pulse": 88, ## loop
                 # "pi_on_2_pulse": 44, ## loop
@@ -1011,6 +1036,7 @@ opx_config = {
             "operation": "control",
             "length": int(pi_on_2_pulse_1),
             "digital_marker": "on",
+            
         },
         "do_pi_pulse_2": {
             "operation": "control",
@@ -1134,6 +1160,15 @@ def build_phase_sweep(min_deg=-360, max_deg=360, step_deg=9):
 
 phases = list(range(360))
 generate_iq_pulses(["pi_pulse", "pi_on_2_pulse"], phases)
+
+#region RQS test-field tones: up to 5 tones summed on analog output 1 (rqs.py sets each frequency)
+for tone_ind in range(5):
+    opx_config["elements"][f"ao_rqs_tone_{tone_ind}"] = {
+        "singleInput": {"port": ("con1", 1)},
+        "intermediate_frequency": 100e3,
+        "operations": {"cw": "ao_cw", "off": "ao_off"},
+}
+#endregion
 
 if __name__ == "__main__":
     key = "pixel_to_sample_affine_transformation_matrix"

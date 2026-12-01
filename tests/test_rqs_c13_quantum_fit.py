@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np
 from utils.rqs_multisine_core import compile_bank
-from analysis.rqs_c13_bath_models import quantum_c13_coherence,quantum_fit_candidate
+from analysis.sc_rqs_work.rqs_c13_bath_models import quantum_c13_coherence,quantum_fit_candidate
 bank=compile_bank([15000,33292.55,51600],duration_us=60,
                   seed=17,pool_size=128)
 steps=[{"pi_centers_ns":[int(k*4) for k in s],

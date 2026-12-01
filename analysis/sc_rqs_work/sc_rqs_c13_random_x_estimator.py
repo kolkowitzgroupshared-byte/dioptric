@@ -24,7 +24,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.optimize import nnls
-from analysis import sc_rqs_c13_analysis as legacy
+from analysis.sc_rqs_work import sc_rqs_c13_analysis as legacy
 
 GAMMA_NV_RAD_PER_S_PER_NT = 2*np.pi*28.02495
 
