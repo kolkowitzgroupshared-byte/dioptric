@@ -19,7 +19,7 @@ from utils import data_manager as dm
 from analysis.sc_rqs_work.sc_rqs_multimask_nv_report import nv_diagnostics, save_nv_report
 
 
-# region User settings
+# # region User settings
 
 DATA_DIR = Path(
     r"G:\nvdata\pc_Purcell\branch_master"
@@ -28,6 +28,7 @@ DATA_DIR = Path(
 
 FILE_NAMES = [
     "2026_12_01-23_04_36-johnson-nv0_2026_10_02-rqs-8f37c947671b-manifest.json",
+    ""
 ]
 
 MIN_REFERENCE = 2.5
@@ -45,6 +46,34 @@ SAVE_NV_PDF = True
 
 # Output is managed by dm, never by a repository-local outputs folder.
 NAS_G_ROOT = Path(r"\\192.168.0.197\G")
+
+# region User settings
+
+# DATA_DIR = Path(
+#     r"G:\nvdata\pc_Purcell\branch_master"
+#     r"\rqs_optimized_correlation\2026_12"
+# )
+
+# FILE_NAMES = [
+#     "2026_12_03-22_09_11-johnson-nv0_2026_10_02-two_pi_120-candidate-rqs-222c140b3b8a-manifest.json"
+# ]
+
+# MIN_REFERENCE = 2.5
+# REGULARIZATION = 0.03
+# SIGN = 1
+
+# MIN_FREQ_KHZ = 8.2
+# MAX_FREQ_KHZ = 450.0
+# FREQ_STEP_KHZ = 4.1
+
+# SHOW_ALL_NV_MEAN = True
+# SAVE_RESULTS = True
+# SHOW_PLOTS = True
+# SAVE_NV_PDF = True
+
+# NAS_G_ROOT = Path(r"\\192.168.0.197\G")
+
+# endregion
 
 
 def resolve_nas_path(path):

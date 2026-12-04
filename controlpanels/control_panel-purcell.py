@@ -1162,9 +1162,11 @@ def do_rqs_multimask_correlation(
     num_runs=100,
     num_iterations=2,
     timing_verified=True,
+    design_seed=91,
 ):
     for ind in range(num_iterations):
         print(f"\nAcquisition {ind + 1}/{num_iterations}")
+
         rqs_multimask_correlation.acquire(
             nv_list=nv_list,
             duration_us=duration_us,
@@ -1175,7 +1177,7 @@ def do_rqs_multimask_correlation(
             lag_ns=list(range(200, 60201, 1000)),
             bank_size=8192,
             seed=37,
-            design_seed=91,
+            design_seed=design_seed,
             mask_mode="multisine",
             num_reps=num_reps,
             num_runs=num_runs,
@@ -2546,6 +2548,8 @@ if __name__ == "__main__":
         # do_rqs_multisine(nv_list)
         # do_rqs_c13_correlation(nv_list)
         # do_rqs_multimask_correlation(nv_list)
+        do_rqs_multimask_correlation(nv_list, design_seed=92, num_iterations=1)
+        
         # Short initial checks using measured timing corrections.
         # do_rqs_optimized_correlation(nv_list, design_version="v1",
         #     num_runs=5, validation_pilot=True, allow_candidate_timing=True)
@@ -2562,9 +2566,9 @@ if __name__ == "__main__":
         #     validation_pilot=True, allow_candidate_timing=True)
         # Full run using previously calibrated two-pulse corrections.
         # New waveform validation not required; candidate status is recorded.
-        do_rqs_optimized_correlation(nv_list, design_version="two_pi_120",
-            num_runs=100, num_reps=2, batch_size=32,
-            phase_verified=True, allow_candidate_timing=True)
+        # do_rqs_optimized_correlation(nv_list, design_version="two_pi_120",
+        #     num_runs=100, num_reps=2, batch_size=32,
+        #     phase_verified=True, allow_candidate_timing=True)
         # The two-pulse chain-1 pilot uses measured R/S timing corrections automatically.
         
         # do_calibrate_iq_delay(nv_list)
