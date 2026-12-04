@@ -35,6 +35,7 @@ from labrad.server import LabradServer, setting
 from qm import CompilerOptionArguments, QuantumMachinesManager
 from qualang_tools.results import fetching_tool, progress_counter
 
+from servers.mixed.opx_job_recovery import JobStartup
 from servers.inputs.interfaces.tagger import Tagger
 from servers.timing.interfaces.pulse_gen import PulseGen
 from utils import common
@@ -73,6 +74,7 @@ class QmOpx(Tagger, PulseGen, LabradServer):
 
         self.opx_config = common.get_opx_config_dict()
         self.opx = self.qmm.open_qm(self.opx_config)
+        self.job_startup = JobStartup(self.opx.queue)
 
         # Sequence tracking variables to prevent redundant compiles of sequences
         self.program_id = None
@@ -190,9 +192,9 @@ class QmOpx(Tagger, PulseGen, LabradServer):
         # Stop the currently running job if there is one
         self._halt()
 
-        pending_job = self.opx.queue.add_compiled(self.program_id)
-        # Only return once the job has started
-        self.running_job = pending_job.wait_for_execution()
+        if self.program_id is None:
+            raise RuntimeError("No compiled OPX program loaded")
+        self.running_job = self.job_startup.start(self.program_id)
         self.counter_index = 0
 
     @setting(15, digital_channels="*i", analog_channels="*i", analog_voltages="*v[]")
@@ -520,7 +522,10 @@ class QmOpx(Tagger, PulseGen, LabradServer):
         
         
     def _halt(self):
-        if self.running_job is not None:
+        # Retain the exact ID until termination is confirmed; no global queue clear.
+        if hasattr(self, "job_startup"):
+            self.job_startup.stop()
+        elif self.running_job is not None:
             self.running_job.halt()
         self.running_job = None
 

@@ -62,7 +62,8 @@ def select_files(dm):
 def collect(data_list):
     """NV-averaged counts per (row, phase) for the signal shots, per NV per phase for X rows,
     and the reference level."""
-    bundle = Path(data_list[0]["bundle_dir"])
+    from majorroutines.widefield.rqs import resolve_bundle_dir
+    bundle = resolve_bundle_dir(data_list[0]["bundle_dir"])
     acq = pd.read_csv(bundle / "acquisition.csv").set_index("row_id")
     num_nvs = np.asarray(data_list[0]["counts"]).shape[1]
     nv_inds = [i for i in range(num_nvs) if i not in EXCLUDE_NVS]
@@ -226,7 +227,8 @@ def main():
     data_list = [dm.get_raw_data(file_stem=stem, load_npz=True) for stem in stems]
     bundle, acq, rows, per_nv, groups, reference, nv_inds = collect(data_list)
     fig = plot(bundle, acq, rows, per_nv, groups, reference)
-    out = Path(stems[-1] + "-echo-check.png")
+    out = dm.get_file_path(__file__, dm.get_time_stamp(), stems[-1]+"-echo-check").with_suffix(".png")
+    out.parent.mkdir(parents=True,exist_ok=True)
     fig.savefig(out, dpi=150)
     print(f"Figure saved as {out.resolve()}")
     plt.show(block=True)

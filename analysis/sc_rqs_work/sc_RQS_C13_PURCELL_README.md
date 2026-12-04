@@ -68,7 +68,7 @@ not bare ^13C at ~33G. This selection may need change after initial data.
 Run from `C:\Users\matth\GitHub\dioptric`:
 ```powershell
 python -m majorroutines.widefield.rqs_c13 --dry-run --band low --field-g 33.4
-python -m majorroutines.widefield.rqs_c13 --dry-run --band high --field-g 33.4 --outdir analysis/rqs_c13_preview_high
+python -m majorroutines.widefield.rqs_c13 --dry-run --band high --field-g 33.4
 python tests/test_rqs_c13_purcell.py
 python analysis/rqs_c13_analysis.py --self-test
 python analysis/rqs_c13_quantum_sim.py

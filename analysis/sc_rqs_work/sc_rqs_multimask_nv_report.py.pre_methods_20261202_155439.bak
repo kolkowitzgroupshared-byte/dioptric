@@ -1,0 +1,154 @@
+"""Multipage, all-NV diagnostics for the multimask RQS inversion."""
+from io import BytesIO
+from pathlib import Path
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
+from utils import data_manager as dm
+
+
+def nv_diagnostics(result, recon):
+    g = np.asarray(result["G"], float)
+    coeff = np.asarray(recon["individual"], float)
+    f = np.asarray(recon["f_hz"], float) / 1000
+    x = np.column_stack([np.ones(len(recon["A"])), recon["sign"] * recon["A"]])
+    pred = coeff @ x.T
+    residual = g - pred
+    power = coeff[:, 1:]
+    valid = np.isfinite(power).all(axis=1) & np.isfinite(g).all(axis=1)
+    peak_index = np.full(len(g), -1, int)
+    peak_khz = np.full(len(g), np.nan)
+    peak_power = np.full(len(g), np.nan)
+    larmor = result["protocol"]["larmor_hz"] / 1000
+    carbon_index = int(np.argmin(abs(f - larmor)))
+    carbon_power = power[:, carbon_index].copy()
+    for i in np.flatnonzero(valid):
+        if np.max(power[i]) > 0:
+            peak_index[i] = int(np.argmax(power[i]))
+            peak_khz[i] = f[peak_index[i]]
+            peak_power[i] = power[i, peak_index[i]]
+    rmse = np.sqrt(np.mean(residual**2, axis=1))
+    total = np.sum((g - g.mean(axis=1, keepdims=True))**2, axis=1)
+    r2 = np.full(len(g), np.nan)
+    good = valid & (total > 0)
+    r2[good] = 1 - np.sum(residual[good]**2, axis=1)/total[good]
+    ids = result["nv_ids"]
+    return dict(nv_names=np.asarray([str(v[0]) for v in ids]),
+        nv_pixels=np.asarray([v[1] for v in ids], float),
+        individual_predicted=pred, individual_residual=residual,
+        individual_rmse=rmse, individual_r2=r2,
+        individual_peak_khz=peak_khz, individual_peak_power=peak_power,
+        individual_carbon_bin_power=carbon_power,
+        carbon_bin_khz=float(f[carbon_index]), valid=valid)
+
+
+def save_nv_report(result, recon, diagnostics, output, ensemble_fig, reference_fig,
+                   per_page=4):
+    """Save one PDF through the same NAS backend as dm.save_figure.
+    All NVs are included, even if excluded from the selected ensemble.
+    """
+    p = result["protocol"]
+    f = recon["f_hz"]/1000
+    g = result["G"]
+    selected = np.asarray(result["selected"], bool)
+    defined = np.asarray(result["defined"], bool)
+    contrast = np.asarray(result["contrast"], float)
+    dd = diagnostics
+    carbon = dd["carbon_bin_khz"]
+    larmor = p["larmor_hz"]/1000
+    n = len(g)
+    selected_peak = selected & np.isfinite(dd["individual_peak_khz"])
+    at_carbon = np.isclose(dd["individual_peak_khz"], carbon)
+    groups = sorted({b["group_id"] for b in result.get("batch_records", [])})
+    group_label = ", ".join(groups) or "unbatched"
+    batch_records = result.get("batch_records", [])
+    n_pages = 3 + (n+per_page-1)//per_page
+    stream = BytesIO()
+    def footer(fig, page):
+        fig.text(.02,.012, f"Multimask RQS | {group_label} | sign {recon['sign']:+d} | lambda {recon['regularization']:g}",
+                 fontsize=8,color="#475569")
+        fig.text(.98,.012,f"{page} / {n_pages}",ha="right",fontsize=8,color="#475569")
+    with PdfPages(stream, metadata={"Title":"Multimask RQS - Individual NV reconstruction",
+                 "Subject":"Relative spectral powers, ensemble and individual fits"}) as pdf:
+        # Preserve the existing summary and reference figures in the same report.
+        footer(ensemble_fig,1)
+        pdf.savefig(ensemble_fig)
+        footer(reference_fig,2)
+        pdf.savefig(reference_fig)
+        fig, ax = plt.subplots(2, 2, figsize=(12,8.5))
+        fig.subplots_adjust(left=.09,right=.94,bottom=.10,top=.82,wspace=.35,hspace=.42)
+        fig.suptitle("Individual NV diagnostics | all NVs",fontsize=17,y=.97)
+        fig.text(.09,.905,
+            f"{n} NVs | {selected.sum()} selected | {defined.sum()} defined | "
+            f"{np.sum(at_carbon & selected)}/{np.sum(selected_peak)} selected NVs with maximum at {carbon:g} kHz",
+            fontsize=11)
+        fig.text(.09,.875,"Peak counts are descriptive, not significance tests; weak-reference NVs are retained but flagged.",fontsize=9)
+        pix=dd["nv_pixels"]
+        for a, val, title, label in [
+            (ax[0,0],np.abs(contrast),"Reference contrast | all NVs","|A-B| (photons)"),
+            (ax[0,1],dd["individual_carbon_bin_power"],f"{carbon:g} kHz bin | selected NVs","Relative bin power")]:
+            good=np.isfinite(val) & np.isfinite(pix).all(axis=1)
+            if a is ax[0,1]:good &= selected
+            a.scatter(pix[~good,0],pix[~good,1],marker="x",c="#a0a0a0",s=16)
+            if good.any():
+                im=a.scatter(pix[good,0],pix[good,1],c=val[good],s=24,cmap="viridis")
+                fig.colorbar(im,ax=a,label=label)
+            a.set(xlabel="Camera x (pixels)",ylabel="Camera y (pixels)",title=title)
+            a.set_aspect("equal",adjustable="datalim");a.invert_yaxis()
+        counts=[np.sum(selected_peak & np.isclose(dd["individual_peak_khz"], v)) for v in f]
+        ax[1,0].bar(f,counts,width=.8*np.min(np.diff(f)),color="#2563eb")
+        ax[1,0].axvline(larmor,ls="--",color="#b45309",label=f"Expected {larmor:.2f} kHz")
+        ax[1,0].set(xlabel="Largest spectral bin (kHz)",ylabel="Selected NV count",title="Distribution of individual peak frequencies")
+        ax[1,0].legend(fontsize=8)
+        ax[1,1].scatter(np.abs(contrast[selected]),dd["individual_r2"][selected],s=16,label="Selected")
+        ax[1,1].scatter(np.abs(contrast[~selected]),dd["individual_r2"][~selected],s=18,marker="x",label="Excluded")
+        ax[1,1].axhline(0,color="#888888",lw=.8)
+        ax[1,1].set(xlabel="Absolute reference contrast (photons)",ylabel="R-squared",title="Individual fit quality")
+        ax[1,1].legend(fontsize=8)
+        footer(fig,3);pdf.savefig(fig);plt.close(fig)
+        for start in range(0,n,per_page):
+            stop=min(start+per_page,n)
+            fig,axes=plt.subplots(per_page,2,figsize=(13,10),squeeze=False)
+            fig.subplots_adjust(left=.075,right=.975,bottom=.075,top=.88,hspace=.78,wspace=.27)
+            fig.suptitle(f"Individual NV spectra and correlation fits | NV {start:03d}-{stop-1:03d}",
+                         y=.97,fontsize=16)
+            fig.text(.075,.935,"Left: nonnegative spectral reconstruction (relative power). Right: measured vs fitted correlation (sample order).",
+                     fontsize=9)
+            for row in range(per_page):
+                i=start+row
+                a,b=axes[row]
+                if i>=n:
+                    a.axis("off");b.axis("off");continue
+                flag="SELECTED" if selected[i] else ("WEAK / EXCLUDED" if defined[i] else "UNDEFINED / EXCLUDED")
+                color="#166534" if selected[i] else "#9a3412"
+                spec=recon["individual"][i,1:]
+                name=dd["nv_names"][i]
+                peak=dd["individual_peak_khz"][i]
+                peak_text=f"{peak:.1f} kHz" if np.isfinite(peak) else "n/a"
+                a.set_title(f"NV {i:03d} | {flag} | D={contrast[i]:.3f} | peak {peak_text}",loc="left",fontsize=9,color=color)
+                a.plot(f,spec,".-",lw=1,ms=3,color="#2563eb")
+                a.axvline(larmor,ls="--",lw=1,color="#b45309")
+                a.set(xlabel="Frequency (kHz)",ylabel="Rel. power")
+                a.set_xlim(f[0]-.5*(f[1]-f[0]),f[-1]+.5*(f[1]-f[0]))
+                a.set_ylim(bottom=0)
+                a.grid(alpha=.18)
+                batches=" / ".join(f"{q['contrast'][i]:.2f}" for q in batch_records)
+                r2=dd["individual_r2"][i];rmse=dd["individual_rmse"][i]
+                b.set_title(f"RMSE={rmse:.3g} | R2={r2:.3f} | batch D: {batches or 'n/a'}",
+                            fontsize=8,loc="left")
+                b.plot(g[i],".",ms=2.7,color="#475569",label="Measured")
+                b.plot(dd["individual_predicted"][i],"-",lw=.9,color="#ea580c",label="Fit")
+                b.set(xlabel="Mask-delay sample index",ylabel="Correlation")
+                b.grid(alpha=.18)
+                if row==0:b.legend(fontsize=7,loc="best")
+                a.tick_params(labelsize=8);b.tick_params(labelsize=8)
+                a.xaxis.label.set_size(8);a.yaxis.label.set_size(8)
+                b.xaxis.label.set_size(8);b.yaxis.label.set_size(8)
+                # Keep the full saved NV identity visible without long axis titles.
+                a.text(.99,.96,name,transform=a.transAxes,ha="right",va="top",fontsize=6.5,color="#64748b")
+            footer(fig,4+start//per_page)
+            pdf.savefig(fig);plt.close(fig)
+        assert pdf.get_pagecount()==n_pages
+    pdf_path=Path(output).with_suffix(".pdf")
+    dm.cloud.upload(pdf_path,stream.getbuffer())
+    return pdf_path,n_pages

@@ -275,13 +275,15 @@ if __name__ == "__main__":
     parser.add_argument("--masks", type=int, default=10)
     parser.add_argument("--pi-ns", type=int, default=88)
     parser.add_argument("--pi2-ns", type=int, default=44)
-    parser.add_argument("--outdir", default="analysis/rqs_c13_preview")
+    parser.add_argument("--outdir", default=None)
     args = parser.parse_args()
     if not args.dry_run:
         parser.error("CLI only supports --dry-run; call main(nv_list=...) from lab")
     proto = build_protocol(args.field_g, args.band, args.seed, args.masks,
                            args.pi_ns, args.pi2_ns)
-    outdir = export_protocol(proto, args.outdir)
+    from utils import data_manager as dm
+    dest = args.outdir or dm.get_output_folder(__file__, subfolder="preview_"+args.band)
+    outdir = export_protocol(proto, dest)
     for step in proto["steps"]:
         assert len(step["waits_cc"]) == 9 and min(step["waits_cc"]) >= 8
         assert abs(step["T_ns"] - step["requested_T_ns"]) <= 4

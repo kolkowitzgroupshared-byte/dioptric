@@ -1,0 +1,69 @@
+{
+  "verified": false,
+  "scope": "Measured uncorrected microwave-only simulation of one representative mask per count 0-4, phase ++, lag 200 ns, December 2, 2026. Corrected waveform and other phases not yet verified.",
+  "pi_ns": 92,
+  "pi2_ns": 44,
+  "corrections": {
+    "0": {
+      "r": [
+        19
+      ],
+      "s": [
+        35
+      ]
+    },
+    "1": {
+      "r": [
+        11,
+        35
+      ],
+      "s": [
+        27,
+        35
+      ]
+    },
+    "2": {
+      "r": [
+        11,
+        27,
+        35
+      ],
+      "s": [
+        27,
+        27,
+        35
+      ]
+    },
+    "3": {
+      "r": [
+        11,
+        27,
+        27,
+        35
+      ],
+      "s": [
+        27,
+        27,
+        27,
+        35
+      ]
+    },
+    "4": {
+      "r": [
+        11,
+        27,
+        27,
+        27,
+        35
+      ],
+      "s": [
+        27,
+        27,
+        27,
+        27,
+        35
+      ]
+    },
+    "lag": 10
+  }
+}
