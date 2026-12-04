@@ -312,11 +312,13 @@ def main(
 
     ### Collect the data
 
+    acquisition_error = None
     try:
         # Runs loop
         for run_ind in range(num_runs):
             num_attempts = 15
             attempt_ind = 0
+            opx_start_retries = 0
 
             while True:
                 try:
@@ -421,6 +423,36 @@ def main(
                     break
 
                 except Exception as exc:
+                    # Retry only a first-step startup failure explicitly confirmed
+                    # safe by QM_opx. A generic timeout may have queued a job.
+                    if first_step and "OPX_START_RETRY_SAFE:" in str(exc):
+                        # Stop and flush the camera before restarting this run.
+                        # Any failed cleanup is fatal, not a reason to resubmit.
+                        try:
+                            pulse_gen.halt()
+                        finally:
+                            try:
+                                camera.disarm()
+                            finally:
+                                for ind in uwave_ind_list:
+                                    tb.get_server_sig_gen(ind).uwave_off()
+                        if opx_start_retries >= 3:
+                            raise RuntimeError("OPX startup recovery exhausted; preserving completed runs") from exc
+                        opx_start_retries += 1
+                        attempt_ind += 1
+                        delay = 2 ** opx_start_retries
+                        print(f"OPX startup recovered; retry run {run_ind} ({opx_start_retries}/3) after {delay}s", flush=True)
+                        time.sleep(delay)
+                        continue
+                    # For unconfirmed OPX state, turn off camera and microwave
+                    # even if halt fails, and never retry.
+                    if "OPX_RECOVERY_BLOCKED:" in str(exc):
+                        try:
+                            camera.disarm()
+                        finally:
+                            for ind in uwave_ind_list:
+                                tb.get_server_sig_gen(ind).uwave_off()
+                        raise
                     pulse_gen.halt()
                     # Camera disarmed automatically
 
@@ -435,11 +467,23 @@ def main(
                         raise exc
 
                     attempt_ind += 1
-                    if attempt_ind == num_attempts:
+                    if attempt_ind >= num_attempts:
                         raise RuntimeError("Maxed out number of attempts")
 
-    except Exception:
+    except Exception as exc:
+        acquisition_error = str(exc)
         print(traceback.format_exc())
+        # Preserve partial data even if cleanup itself fails.
+        for label, action in [
+            ("camera", camera.disarm),
+            *[(f"microwave {ind}", lambda ind=ind: tb.get_server_sig_gen(ind).uwave_off())
+              for ind in uwave_ind_list],
+            ("pulse generator", pulse_gen.halt),
+        ]:
+            try:
+                action()
+            except Exception as cleanup_exc:
+                print(f"Cleanup failed ({label}): {cleanup_exc}", flush=True)
 
     ### Return
 
@@ -457,6 +501,7 @@ def main(
         "counts": counts,
         "pixel_drifts": pixel_drifts,
         "crash_counter": crash_counter,
+        "acquisition_error": acquisition_error,
     }
     if save_images:
         raw_data |= {

@@ -68,8 +68,10 @@ def simulate(proto, sites_hz):
                      for s in proto["steps"]])
 
 
-def run(outdir="analysis/rqs_c13_quantum_preview", field_g=33.4):
-    out=Path(outdir); out.mkdir(parents=True, exist_ok=True)
+def run(outdir=None, field_g=33.4):
+    from utils import data_manager as dm
+    out=Path(outdir) if outdir is not None else dm.get_output_folder(__file__, subfolder="preview")
+    out.mkdir(parents=True, exist_ok=True)
     low=build_protocol(field_g=field_g, band="low", masks_per_duration=10)
     high=build_protocol(field_g=field_g, band="high", masks_per_duration=10)
     # ILLUSTRATIVE ONLY. The real diamond's Azz/Aperp must be fitted.
@@ -110,7 +112,7 @@ def run(outdir="analysis/rqs_c13_quantum_preview", field_g=33.4):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--field-g",type=float,default=33.4)
-    p.add_argument("--outdir",default="analysis/rqs_c13_quantum_preview")
+    p.add_argument("--outdir",default=None)
     a=p.parse_args()
     # elementary consistency checks
     p0=build_protocol(masks_per_duration=2)

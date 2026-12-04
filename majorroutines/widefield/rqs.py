@@ -25,8 +25,18 @@ from utils import tool_belt as tb
 from utils import widefield as widefield
 
 
+RQS_TOOLKIT_OUTPUTS = Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\RQS_toolkit\2026_11\outputs")
+
+
+def resolve_bundle_dir(bundle_dir):
+    p=Path(bundle_dir)
+    if not p.exists() and p.name.startswith("rqs_") and (RQS_TOOLKIT_OUTPUTS/p.name).is_dir():
+        return RQS_TOOLKIT_OUTPUTS/p.name
+    return p
+
+
 def get_timing_dir(bundle_dir):
-    bundle_dir = Path(bundle_dir)
+    bundle_dir = resolve_bundle_dir(bundle_dir)
     return bundle_dir.parent / (bundle_dir.name + "_opx_timing")
 
 
@@ -46,7 +56,7 @@ def build_steps(acquisition, rows, phase_cycled):
 
 def import_rqs_toolkit(bundle_dir):
     """randomized_sensing from the toolkit that holds the bundle (<toolkit>/outputs/<bundle>)."""
-    src = Path(bundle_dir).resolve().parents[1] / "src"
+    src = Path(__file__).resolve().parents[2] / "RQS_toolkit" / "RQS_toolkit" / "src"
     if str(src) not in sys.path:
         sys.path.insert(0, str(src))
     import randomized_sensing
@@ -72,7 +82,7 @@ def write_averages_files(data_list, nv_inds=None, ms0_is_nv_minus=False):
             "Free-running data can't be averaged per row: each shot sees its own signal phase, "
             "so it needs per-shot outcomes with each shot's time"
         )
-    bundle_dir = Path(data_list[0]["bundle_dir"])
+    bundle_dir = resolve_bundle_dir(data_list[0]["bundle_dir"])
     R = import_rqs_toolkit(bundle_dir)
     plan = R.load_bundle(bundle_dir)
     phase_cycled = data_list[0]["phase_cycled"]
@@ -146,6 +156,7 @@ def main(nv_list, num_reps, num_runs, bundle_dir, rows=None, phase_cycled=True, 
             "run cannot be decoded until it does."
         )
 
+    bundle_dir = resolve_bundle_dir(bundle_dir)
     timing_dir = get_timing_dir(bundle_dir)
     acquisition = pd.read_csv(timing_dir / "opx_ready_acquisition.csv")
     if rows is None:

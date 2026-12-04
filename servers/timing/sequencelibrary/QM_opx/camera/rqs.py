@@ -267,7 +267,7 @@ if __name__ == "__main__":
     # Simulate row 0 in both phases, then row 1, with a 100 kHz test tone, and compare the
     # pi-pulse starts in the plot with the converter's times printed here
     repo_root = Path(__file__).resolve().parents[5]
-    timing_dir = repo_root / "RQS_toolkit" / "RQS_toolkit" / "outputs" / "rqs_phase_locked_opx_timing"
+    timing_dir = Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\RQS_toolkit\2026_11\outputs\rqs_phase_locked_opx_timing")
     rows = [0, 1]
     tones = [[100e3, 0.1, 0.0]]
     phase_locked = True

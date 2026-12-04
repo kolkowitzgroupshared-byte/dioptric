@@ -483,130 +483,32 @@ def main(source, save_figures=True, show_figures=True, show_individual_nvs=True,
         except ImportError as exc: print(f'Interactive plotting unavailable: {exc}')
     elif not show_figures: plt.switch_backend('Agg')
     results = {}
-    from contextlib import nullcontext
-    pdf_path = path.with_suffix('.pdf')
-    pages = 0
-    with (PdfPages(pdf_path,metadata={'Title':f'Correlated RQS - {stem}'}) if save_figures else nullcontext(None)) as pdf:
-        def emit(fig, interactive=True):
-            nonlocal pages
-            if pdf is not None:
-                # Explicit identical media boxes, independent of global rcParams.
-                with matplotlib.rc_context({'savefig.bbox':None}):
-                    pdf.savefig(fig, bbox_inches=None)
-                pages += 1
-            if not show_figures or not interactive: plt.close(fig)
-
-        for j,(r,s) in enumerate(p['pairs']):
-            pair = f'{r}-{s}'
-            g = G[:,j]; sp = spec[:,j]
-            empty = np.full(len(lags_ns), np.nan)
-            average = np.mean(g[selected], axis=0) if n_selected else empty.copy()
-            unfiltered = np.mean(g[defined], axis=0) if n_def else empty.copy()
-            weighted = np.average(g[defined], axis=0, weights=weights[defined]) if n_def else empty.copy()
-            _, average_fft = spectrum(average, lags_ns)
-            _, weighted_fft = spectrum(weighted, lags_ns)
-            _, unfiltered_fft = spectrum(unfiltered, lags_ns)
-            def fit_if_defined(trace):
-                return (fit_larmor(lags_ns, trace, larmor_hz) if np.isfinite(trace).all()
-                        else dict(offset=np.nan, amplitude=np.nan, phase_rad=np.nan,
-                                  fitted_trace=empty.copy()))
-            fit = fit_if_defined(average)
-            fit_weighted = fit_if_defined(weighted)
-            fit_unfiltered = fit_if_defined(unfiltered)
-            print(f'{pair}: weighted fit amplitude={fit_weighted["amplitude"]:.5f}; '
-                  f'unfiltered fit amplitude={fit_unfiltered["amplitude"]:.5f}')
-            print(f'{pair}: average offset={fit["offset"]:.5f}, Larmor amplitude={fit["amplitude"]:.5f}')
-            for q in np.argsort(average_fft[1:])[::-1][:5]+1 if n_selected else []:
-                print(f'  {f[q]/1000:.3f} kHz: {average_fft[q]:.5f}')
-            fig = plt.figure(figsize=PAGE_SIZE, layout='constrained')
-            gs = fig.add_gridspec(2,2,height_ratios=[1,1.6]); plot_sequence(fig.add_subplot(gs[0,:]),p,r,s)
-            fig.suptitle(f'{pair} | Filtered average\n{len(valid)} runs • {n} signal shots/setting • {n_selected}/{n_nv} selected NVs',fontsize=15)
-            ax = fig.add_subplot(gs[1,0]); ax.plot(lags_us,average,'o-',ms=3,label=f'Mean of {n_selected} NVs')
-            ax.plot(lags_us,fit['fitted_trace'],lw=2,label=f'Fixed {larmor_hz/1000:.2f} kHz fit'); ax.axhline(fit['offset'],ls=':',color='gray')
-            ax.set(xlabel='Storage delay (µs)',ylabel='Normalized phase-cycled G',title=f'Filtered average: |Δ| ≥ {min_reference:g} ({polarity_label})'); ax.legend(fontsize=9)
-            ax = fig.add_subplot(gs[1,1]); ax.plot(f/1000,average_fft,'o-',ms=3); ax.axvline(larmor_hz/1000,color='red',ls='--',label='Expected 13C')
-            ax.set(xlabel='Frequency (kHz)',ylabel='FFT amplitude of G',title='FFT of filtered average',xlim=(0,max_frequency_khz)); ax.legend()
-            emit(fig)
-            emit(measurement_definitions(raw,r,s,n_def,n_selected,n_nv,f,min_reference,polarity_label),False)
-            # Independent comparisons with identical input counts and FFT convention.
-            fig, axes = plt.subplots(3, 2, figsize=PAGE_SIZE, layout='constrained')
-            fig.suptitle(f'{pair} | Average comparison (same pooled acquisitions)', fontsize=16)
-            for row, (label, trace, fft, fit_row, count, color) in enumerate([
-                ('Filtered', average, average_fft, fit, n_selected, '#2878B5'),
-                ('Contrast-weighted (Δ²)', weighted, weighted_fft, fit_weighted, n_def, '#16836B'),
-                ('Unfiltered', unfiltered, unfiltered_fft, fit_unfiltered, n_def, '#B66A26'),
-            ]):
-                ax, fx = axes[row]
-                ax.plot(lags_us, trace, 'o-', ms=2, color=color)
-                ax.plot(lags_us, fit_row['fitted_trace'], color='0.25', lw=1.3, ls='--')
-                ax.set(title=f'{label} | {count} NVs | Fit A={fit_row["amplitude"]:.4g}',
-                       xlabel='Storage delay (µs)', ylabel='G')
-                fx.plot(f/1000, fft, 'o-', ms=2, color=color)
-                fx.axvline(larmor_hz/1000, color='red', ls='--', lw=1)
-                fx.set(title=f'{label} | FFT of average', xlabel='Frequency (kHz)',
-                       ylabel='FFT amplitude', xlim=(0,max_frequency_khz))
-                if count == 0:
-                    ax.text(.5,.5,'No selected/defined NVs',ha='center',transform=ax.transAxes)
-            emit(fig)
-            if j==0:
-                for start in range(0,len(raw['source_metadata']),14):
-                    fig,ax=plt.subplots(figsize=PAGE_SIZE); ax.axis('off'); fig.suptitle('Combined acquisitions | source files',fontsize=17)
-                    rows=[[m['stem'],str(m['completed']),str(m['requested']),str(m['reps'])] for m in raw['source_metadata'][start:start+14]]
-                    tab=ax.table(cellText=rows,colLabels=['Source dataset','Completed','Requested','Reps'],colWidths=[.64,.12,.12,.12],cellLoc='left',bbox=[0,.56,1,.34]); tab.auto_set_font_size(False); tab.set_fontsize(10)
-                    for (i,c),cell in tab.get_celld().items():
-                        cell.set_edgecolor('#D5DFE6'); cell.set_facecolor('#DFEAF3' if i==0 else 'white'); cell.set_text_props(weight='bold' if i==0 else 'normal')
-                    ax.text(0,.43,f'{len(valid)} completed runs | {n} signal shots per phase setting\nFixed masks and NV configuration verified across all files. Counts pooled before normalization.',transform=ax.transAxes,fontsize=12)
-                    emit(fig,False)
-                fig,ax=plt.subplots(figsize=PAGE_SIZE,layout='constrained'); ranks=np.arange(1,n_nv+1)
-                ax.plot(ranks,np.abs(delta[rank_order]),'-',lw=.8,color='0.65')
-                ax.scatter(ranks[selected[rank_order]],np.abs(delta[rank_order][selected[rank_order]]),s=20,label='Selected for primary average',color='#2878B5')
-                ax.scatter(ranks[~selected[rank_order]],np.abs(delta[rank_order][~selected[rank_order]]),s=20,label='Not selected (still plotted)',color='#B66A26')
-                ax.axhline(min_reference,ls='--',color='0.4',label=f'Contrast threshold = {min_reference:g}')
-                ax.set(xlabel='NV rank (1 = largest contrast)',ylabel='|A − B| (photons)',title='SCC reference contrast | all NVs'); ax.legend(); ax.grid(alpha=.2)
-                emit(fig)
-            fig,axes=plt.subplots(1,2,figsize=PAGE_SIZE,layout='constrained')
-            fig.suptitle(f'{pair} | All {n_nv} NVs ranked by reference contrast',fontsize=15)
-            ticks=np.unique(np.linspace(0,n_nv-1,min(12,n_nv),dtype=int))
-            lag_step=lags_us[1]-lags_us[0]; fstep=(f[1]-f[0])/1000
-            finite_g=np.abs(g[np.isfinite(g)]); vmax=max(float(np.percentile(finite_g,95)),1e-12) if finite_g.size else 1
-            finite_sp=sp[np.isfinite(sp)]; svmax=max(float(np.percentile(finite_sp,95)),1e-12) if finite_sp.size else 1
-            for ax,arr,extent,cm,vmin,vmax_,title,xlabel,clabel in [
-                (axes[0],g[rank_order],(lags_us[0]-lag_step/2,lags_us[-1]+lag_step/2,n_nv-.5,-.5),'RdBu_r',-vmax,vmax,'Correlation traces','Storage delay (µs)','G'),
-                (axes[1],sp[rank_order],(-fstep/2,f[-1]/1000+fstep/2,n_nv-.5,-.5),'viridis',0,svmax,'FFT spectra','Frequency (kHz)','FFT amplitude')]:
-                cmap=plt.get_cmap(cm).copy(); cmap.set_bad('lightgray'); im=ax.imshow(np.ma.masked_invalid(arr),aspect='auto',interpolation='nearest',origin='upper',extent=extent,cmap=cmap,vmin=vmin,vmax=vmax_)
-                ax.set(title=title,xlabel=xlabel,ylabel='Rank / original NV index'); ax.set_yticks(ticks, [f'{t+1} / {rank_order[t]}' for t in ticks]); fig.colorbar(im,ax=ax,label=clabel,extend='both' if vmin<0 else 'max')
-            axes[1].axvline(larmor_hz/1000,color='white',ls='--'); axes[1].set_xlim(0,max_frequency_khz); emit(fig)
-            if show_individual_nvs:
-                per_page=4; n_pages=int(np.ceil(n_nv/per_page))
-                for page in range(n_pages):
-                    fig,axes=plt.subplots(per_page,2,figsize=PAGE_SIZE,squeeze=False,layout='constrained')
-                    fig.suptitle(f'{pair} | Individual NV correlations and FFTs ({page+1}/{n_pages})\nRanked by |A − B|, strongest first',fontsize=14)
-                    subset=rank_order[page*per_page:(page+1)*per_page]
-                    for row,i in enumerate(subset):
-                        rank=page*per_page+row+1; ax,fx=axes[row]
-                        status = 'selected' if selected[i] else ('not selected' if defined[i] else 'undefined')
-                        ax.set_title(f'Rank {rank} | NV {i} | A={A[i]:.2f}, B={B[i]:.2f}, Δ={delta[i]:+.2f} | {status}',fontsize=9)
-                        fx.set_title(f'NV {i} | FFT | weight={weights[i]:.3%}',fontsize=10)
-                        ax.plot(lags_us,g[i],'o-',ms=2); ax.axhline(0,color='gray',lw=.7); ax.set(xlabel='Storage delay (µs)',ylabel='G')
-                        fx.plot(f/1000,sp[i],'o-',ms=2); fx.axvline(larmor_hz/1000,color='red',ls='--',lw=1); fx.set(xlabel='Frequency (kHz)',ylabel='FFT amplitude',xlim=(0,max_frequency_khz))
-                        if not defined[i]:
-                            for a in (ax,fx): a.text(.5,.5,'Undefined normalization',ha='center',transform=a.transAxes)
-                    for row in range(len(subset),per_page):
-                        for ax in axes[row]: ax.axis('off')
-                    emit(fig,show_individual_windows or not save_figures)
-            # Legacy average keys now refer to the selected/filtered average.
-            for suffix, trace, fft, fit_row in [
-                ('', average, average_fft, fit),
-                ('_filtered', average, average_fft, fit),
-                ('_weighted', weighted, weighted_fft, fit_weighted),
-                ('_unfiltered', unfiltered, unfiltered_fft, fit_unfiltered),
-            ]:
-                results.update({f'{pair}_average{suffix}':trace,
-                                f'{pair}_average_fft{suffix}':fft,
-                                f'{pair}_larmor_fit{suffix}':fit_row['fitted_trace'],
-                                f'{pair}_larmor_amplitude{suffix}':fit_row['amplitude'],
-                                f'{pair}_larmor_offset{suffix}':fit_row['offset'],
-                                f'{pair}_larmor_phase_rad{suffix}':fit_row['phase_rad']})
+    # One shared report layout for fixed-pair FFT and sparse reconstruction.
+    # Preserve the legacy processed arrays and fitted Larmor diagnostics.
+    from analysis.sc_rqs_work.sc_rqs_compact_report import save_dense_report
+    from analysis.sc_rqs_work.sc_rqs_multimask_reconstruction import resolve_nas_path
+    path = resolve_nas_path(path)
+    for j,(r,s) in enumerate(p['pairs']):
+        pair=f'{r}-{s}'
+        g=G[:,j]
+        empty=np.full(len(lags_ns),np.nan)
+        average=np.mean(g[selected],axis=0) if n_selected else empty.copy()
+        unfiltered=np.mean(g[defined],axis=0) if n_def else empty.copy()
+        weighted=np.average(g[defined],axis=0,weights=weights[defined]) if n_def else empty.copy()
+        for suffix,trace in [('',average),('_filtered',average),('_weighted',weighted),('_unfiltered',unfiltered)]:
+            _,fft=spectrum(trace,lags_ns)
+            fit=(fit_larmor(lags_ns,trace,larmor_hz) if np.isfinite(trace).all()
+                 else dict(offset=np.nan,amplitude=np.nan,phase_rad=np.nan,fitted_trace=empty.copy()))
+            results.update({f'{pair}_average{suffix}':trace,
+                            f'{pair}_average_fft{suffix}':fft,
+                            f'{pair}_larmor_fit{suffix}':fit['fitted_trace'],
+                            f'{pair}_larmor_amplitude{suffix}':fit['amplitude'],
+                            f'{pair}_larmor_offset{suffix}':fit['offset'],
+                            f'{pair}_larmor_phase_rad{suffix}':fit['phase_rad']})
+    pdf_path,pages=save_dense_report(raw,G,spec,f,delta,selected,defined,path if save_figures else None,
+        max_frequency_khz=max_frequency_khz,show=show_figures,
+        show_individual=show_individual_windows,include_individual=show_individual_nvs,
+        min_reference=min_reference)
     dm.save_npz(path,G=G,M=M,reference_a=A,reference_b=B,reference_delta=delta,nv_indices=np.arange(n_nv),nv_rank_order=rank_order,defined_nv_mask=defined,selected_nv_mask=selected,accepted_nv_indices=np.flatnonzero(selected),contrast_weights=weights,min_reference=min_reference,reference_polarity=reference_polarity,resolved_reference_polarity=polarity,frequency_hz=f,spectrum=spec,lags_ns=lags_ns,pairs=np.asarray(p['pairs']),completed_runs=valid,source_stems=np.asarray([m['stem'] for m in raw['source_metadata']]),source_completed_runs=np.asarray([m['completed'] for m in raw['source_metadata']]),source_requested_runs=np.asarray([m['requested'] for m in raw['source_metadata']]),source_reps=np.asarray([m['reps'] for m in raw['source_metadata']]),source_run_indices=np.asarray([i for m in raw['source_metadata'] for i in m['valid_runs']]),source_run_file_index=np.repeat(np.arange(len(raw['source_metadata'])),[m['completed'] for m in raw['source_metadata']]),total_signal_reps_per_setting=n,reference_shots_per_state=part['reference_n'],**results)
     if save_figures: print(f'Saved PDF ({pages} pages): {pdf_path}')
     print('Saved analysis:',path)

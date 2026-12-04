@@ -74,6 +74,8 @@ from majorroutines.widefield import (
     rqs_multisine,
     rqs_c13_bath,
     rqs_c13_correlation,
+    rqs_multimask_correlation,
+    rqs_high_order_correlation,
     xy_tone,
     pi_pair_check
 )
@@ -1136,7 +1138,6 @@ def do_rqs_multisine(nv_list):
             phase_reference_confirmed=True,
         )
     
-
 def do_rqs_c13_bath(nv_list):
     rqs_c13_bath.main(
         nv_list=nv_list,
@@ -1149,7 +1150,77 @@ def do_rqs_c13_bath(nv_list):
         num_reps=6,
         num_runs=500,
     )
-    
+
+def do_rqs_multimask_correlation(
+    nv_list,
+    *,
+    duration_us=6.0,
+    n_masks=64,
+    n_samples=128,
+    batch_size=32,
+    num_reps=2,
+    num_runs=100,
+    num_iterations=2,
+    timing_verified=True,
+):
+    for ind in range(num_iterations):
+        print(f"\nAcquisition {ind + 1}/{num_iterations}")
+        rqs_multimask_correlation.acquire(
+            nv_list=nv_list,
+            duration_us=duration_us,
+            field_g=31.2,
+            n_masks=n_masks,
+            n_samples=n_samples,
+            batch_size=batch_size,
+            lag_ns=list(range(200, 60201, 1000)),
+            bank_size=8192,
+            seed=37,
+            design_seed=91,
+            mask_mode="multisine",
+            num_reps=num_reps,
+            num_runs=num_runs,
+            timing_verified=timing_verified,
+        )
+
+def do_rqs_high_order_correlation(
+    nv_list,
+    *,
+    order=3,
+    duration_us=6.0,
+    lag_ns=None,
+    num_reps=2,
+    num_runs=50,
+    num_iterations=1,
+    mask="R1",
+    block_corrections_cc=None,
+    gap_corrections_cc=None,
+    timing_verified=False,
+):
+    if lag_ns is None:
+        lag_ns = list(range(1200, 31201, 2000))
+
+    lag_tuples_ns = [
+        (lag,) * (order - 1)
+        for lag in lag_ns
+    ]
+
+    for ind in range(num_iterations):
+        print(f"\nAcquisition {ind + 1}/{num_iterations}")
+        rqs_high_order_correlation.acquire(
+            nv_list=nv_list,
+            order=order,
+            duration_us=duration_us,
+            field_g=31.2,
+            seed=37,
+            mask=mask,
+            lag_tuples_ns=lag_tuples_ns,
+            num_reps=num_reps,
+            num_runs=num_runs,
+            block_corrections_cc=block_corrections_cc,
+            gap_corrections_cc=gap_corrections_cc,
+            timing_verified=timing_verified,
+        )
+        
 def do_rabi(nv_list):
     min_tau = 16
     max_tau = 400 + min_tau
@@ -1998,9 +2069,9 @@ def scan_equilateral_triangle(nv_sig, center_coord=(0, 0), radius=0.2):
         do_scanning_image_sample(nv_sig)
 
 def do_spin_echo_tone(nv_list):
-    amps_v = np.linspace(0, 0.5, 21).tolist()
+    amps_v = np.linspace(0, 0.1, 21).tolist()
     spin_echo_tone.main(nv_list, num_reps=10, num_runs=100, amps_v=amps_v,
-                        freq_hz=16.7e3, attenuation_db=20)
+                        freq_hz=16.7e3, attenuation_db=None)
 def do_xy_tone(nv_list):
     amps_v = np.linspace(0, 0.5, 21).tolist()
     xy_tone.main(
@@ -2048,7 +2119,7 @@ def do_xy4_tone_series(nv_list):
 def do_rqs_16k7(nv_list, test=False, quick=True):
     import pandas as pd
 
-    bundle_dir = r"C:\Users\matth\GitHub\dioptric\RQS_toolkit\RQS_toolkit\outputs\rqs_16k7_phase_locked"
+    bundle_dir = r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\RQS_toolkit\2026_11\outputs\rqs_16k7_phase_locked"
 
     if test:  # the first 20 rows at 0.04 V, a few minutes
         rqs.main(nv_list, 1, 1, bundle_dir, rows=list(range(20)), phase_cycled=True,
@@ -2106,6 +2177,26 @@ def piezo_voltage_to_pixel_calibration():
     return M_inv
     
 ### Run the file
+def do_rqs_optimized_correlation(nv_list, *, design_version="v2",
+                                 num_runs=100, num_reps=2, batch_size=32,
+                                 num_iterations=1, timing_verified=False,
+                                 phase_verified=False, validation_pilot=False,
+                                 allow_candidate_timing=False):
+    """Frozen V1/V2 and extended two-pi presets; explicit candidate timing for pilots."""
+    from majorroutines.widefield import rqs_optimized_correlation as opt
+    if num_iterations < 1:
+        raise ValueError("num_iterations must be positive")
+    result = None
+    for _ in range(num_iterations):
+        result = opt.acquire(nv_list, design_version=design_version,
+            num_runs=num_runs, num_reps=num_reps, batch_size=batch_size,
+            timing_verified=timing_verified, phase_verified=phase_verified,
+            validation_pilot=validation_pilot, allow_candidate_timing=allow_candidate_timing)
+        if not result.get("complete", result.get("rqs_complete", False)):
+            break
+    return result
+
+
 if __name__ == "__main__":
     # region Shared parameters
     green_coords_key = f"coords-{green_laser}"
@@ -2280,7 +2371,7 @@ if __name__ == "__main__":
     nv_list[0].representative = True
     repr_nv_sig = widefield.get_repr_nv_sig(nv_list)
     nv_sig = widefield.get_repr_nv_sig(nv_list)
-    nv_sig.expected_counts = 800.0 
+    nv_sig.expected_counts = 777.0 
     # nv_list = nv_list[::-1]  # flipping the order of NVs
     # nv_list = nv_list[:100]
     print(f"length of NVs list:{len(nv_list)}")
@@ -2333,7 +2424,7 @@ if __name__ == "__main__":
         #     traceback.print_exc()
         #     raise
         
-        # do_widefield_image_sample(nv_sig, 50) 
+        do_widefield_image_sample(nv_sig, 50) 
         # do_widefield_image_sample(nv_sig, 400)
 
         # for nv in nv_list: 
@@ -2453,7 +2544,27 @@ if __name__ == "__main__":
         # do_rqs_c13_random_x(nv_list)
         # do_rqs_c13_bath(nv_list)
         # do_rqs_multisine(nv_list)
-        do_rqs_c13_correlation(nv_list)
+        # do_rqs_c13_correlation(nv_list)
+        # do_rqs_multimask_correlation(nv_list)
+        # Short initial checks using measured timing corrections.
+        # do_rqs_optimized_correlation(nv_list, design_version="v1",
+        #     num_runs=5, validation_pilot=True, allow_candidate_timing=True)
+        # do_rqs_optimized_correlation(nv_list, design_version="v2",
+        #     num_runs=5, validation_pilot=True, allow_candidate_timing=True)
+        # After reviewing pilot data and confirming physical phase:
+        # do_rqs_optimized_correlation(nv_list, design_version="v1",
+        #     num_runs=100, phase_verified=True, allow_candidate_timing=True)
+        # do_rqs_optimized_correlation(nv_list, design_version="v2",
+        #     num_runs=100, phase_verified=True, allow_candidate_timing=True)
+        # Extended-delay RQS: 5 optimized self-paired masks, 2 X pi pulses per
+        # do_rqs_optimized_correlation(nv_list, design_version="two_pi_120",
+        #     num_runs=5, num_reps=2, batch_size=10,
+        #     validation_pilot=True, allow_candidate_timing=True)
+        # Full run using previously calibrated two-pulse corrections.
+        # New waveform validation not required; candidate status is recorded.
+        do_rqs_optimized_correlation(nv_list, design_version="two_pi_120",
+            num_runs=100, num_reps=2, batch_size=32,
+            phase_verified=True, allow_candidate_timing=True)
         # The two-pulse chain-1 pilot uses measured R/S timing corrections automatically.
         
         # do_calibrate_iq_delay(nv_list)

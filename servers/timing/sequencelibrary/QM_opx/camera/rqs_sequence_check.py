@@ -34,7 +34,7 @@ from servers.timing.sequencelibrary.QM_opx.camera import rqs
 
 # Converter output inside this repo (<dioptric>/RQS_toolkit/RQS_toolkit/outputs); change it if yours is elsewhere
 REPO_ROOT = Path(__file__).resolve().parents[5]
-TIMING_DIR = REPO_ROOT / "RQS_toolkit" / "RQS_toolkit" / "outputs" / "rqs_16k7_phase_locked_opx_timing"
+TIMING_DIR = Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\RQS_toolkit\2026_11\outputs\rqs_16k7_phase_locked_opx_timing")
 BASE_SCC_SEQ_ARGS = [
     [[109.062, 107.003], [110.183, 105.383]],
     [1000, 1000],
