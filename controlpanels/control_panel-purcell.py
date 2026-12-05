@@ -2517,7 +2517,7 @@ if __name__ == "__main__":
         # do_check_readout_fidelity(nv_list)
         # do_optimize_aod_access_time(nv_list)
 
-        # do_scc_snr_check(nv_list)
+        do_scc_snr_check(nv_list)
         # optimize_scc_amp_and_duration(nv_list)
         # do_optimize_scc_duration(nv_list)
         # do_optimize_scc_amp(nv_list)
@@ -2548,7 +2548,7 @@ if __name__ == "__main__":
         # do_rqs_multisine(nv_list)
         # do_rqs_c13_correlation(nv_list)
         # do_rqs_multimask_correlation(nv_list)
-        do_rqs_multimask_correlation(nv_list, design_seed=92, num_iterations=1)
+        # do_rqs_multimask_correlation(nv_list, design_seed=92, num_iterations=1)
         
         # Short initial checks using measured timing corrections.
         # do_rqs_optimized_correlation(nv_list, design_version="v1",
