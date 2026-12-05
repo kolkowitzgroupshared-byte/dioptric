@@ -1155,15 +1155,22 @@ def do_rqs_multimask_correlation(
     nv_list,
     *,
     duration_us=6.0,
-    n_masks=64,
+    n_masks=32,
     n_samples=128,
     batch_size=32,
     num_reps=2,
-    num_runs=100,
+    num_runs=400,
     num_iterations=2,
-    timing_verified=True,
+    timing_verified=None,
     design_seed=91,
+    protocol_path=None,
 ):
+    if protocol_path is not None:
+        return do_rqs_optimized_16_mask_correlation(
+            nv_list, protocol_path=protocol_path, batch_size=batch_size,
+            num_reps=num_reps, num_runs=num_runs, num_iterations=num_iterations,
+            timing_verified=timing_verified,
+        )
     for ind in range(num_iterations):
         print(f"\nAcquisition {ind + 1}/{num_iterations}")
 
@@ -1181,8 +1188,41 @@ def do_rqs_multimask_correlation(
             mask_mode="multisine",
             num_reps=num_reps,
             num_runs=num_runs,
+            timing_verified=True if timing_verified is None else timing_verified,
+        )
+
+
+def do_rqs_optimized_16_mask_correlation(
+    nv_list,
+    *,
+    protocol_path=r"G:\nvdata\pc_Purcell\branch_master\sc_rqs_optimized_16_masks\2026_12\2026_12_05_design_v1\protocol.json",
+    batch_size=32,
+    num_reps=2,
+    num_runs=400,
+    num_iterations=1,
+    timing_verified=False,
+):
+    """Acquire the saved 16-mask, 128-sample design without rerandomizing it.
+
+    Use timing_verified=True only after timing validation. This entry point
+    deliberately does not change the existing random-design experiment.
+    """
+    if num_iterations < 1:
+        raise ValueError("num_iterations must be positive")
+    for ind in range(num_iterations):
+        print(f"Optimized saved-design acquisition {ind + 1}/{num_iterations}")
+        manifest = rqs_multimask_correlation.acquire(
+            nv_list=nv_list,
+            protocol_path=protocol_path,
+            batch_size=batch_size,
+            num_reps=num_reps,
+            num_runs=num_runs,
             timing_verified=timing_verified,
         )
+        if batch_size is not None and not manifest["complete"]:
+            print("Incomplete saved-design acquisition; stopping iterations.")
+            break
+
 
 def do_rqs_high_order_correlation(
     nv_list,
@@ -2548,7 +2588,8 @@ if __name__ == "__main__":
         # do_rqs_multisine(nv_list)
         # do_rqs_c13_correlation(nv_list)
         # do_rqs_multimask_correlation(nv_list)
-        do_rqs_multimask_correlation(nv_list, design_seed=92, num_iterations=1)
+        # do_rqs_multimask_correlation(nv_list, design_seed=92, num_iterations=1)
+        do_rqs_optimized_16_mask_correlation(nv_list, timing_verified=True)  # after timing validation
         
         # Short initial checks using measured timing corrections.
         # do_rqs_optimized_correlation(nv_list, design_version="v1",

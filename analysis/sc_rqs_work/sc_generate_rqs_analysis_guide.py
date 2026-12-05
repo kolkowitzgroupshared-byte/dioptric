@@ -1,6 +1,7 @@
 """Illustrated RQS analysis guide, expanded derivation and storage-delay mapping.
 No hardware access; all measured examples synthetic.
-Run: python generate_rqs_analysis_guide.py --outdir <NAS directory>
+Run: python -m analysis.sc_rqs_work.sc_generate_rqs_analysis_guide --outdir <NAS directory>
+Exports the PDF and nine full-page PNGs by default (300 DPI).
 """
 import argparse
 from pathlib import Path
@@ -56,7 +57,29 @@ def box(fig,x,y,w,h,title,body):
     fig.add_artist(FancyBboxPatch((x,y),w,h,boxstyle='round,pad=.009,rounding_size=.008',transform=fig.transFigure,fc=BG,ec='#d7e1ea',lw=.8,zorder=-1))
     txt(fig,x+.015,y+h-.035,title,13,weight='bold',va='top');txt(fig,x+.015,y+h-.079,body,11,va='top',linespacing=1.5)
 
-def derivation_pages(pdf):
+PAGE_NAMES = (
+    "photon_counts_to_correlation",
+    "randomized_mask_filters",
+    "magnetic_phase_to_frequency_response",
+    "storage_delay_and_block_separation",
+    "continuous_spectrum_to_matrix",
+    "frequency_information_from_delay",
+    "sensitivity_matrix",
+    "forward_model_and_inverse_reconstruction",
+    "regularization_and_validation",
+)
+
+def save_page(pdf, fig, png_dir, png_dpi):
+    """Save the same full-page figure to the PDF and, optionally, a PNG."""
+    pdf.savefig(fig)
+    index = pdf.get_pagecount()
+    if png_dir is not None:
+        png_path = png_dir / f"RQS_analysis_page_{index:02d}_{PAGE_NAMES[index-1]}.png"
+        fig.savefig(png_path, dpi=png_dpi, facecolor=fig.get_facecolor(),
+                    transparent=False, bbox_inches=None)
+    plt.close(fig)
+
+def derivation_pages(pdf, png_dir, png_dpi):
     # Page 3: derive the kernel, not just state it.
     fig=page(3,'From magnetic phase to the frequency response',
              'Start with the Bloch-sphere result. A single random-phase sinusoidal field is enough to derive the kernel.')
@@ -69,7 +92,7 @@ def derivation_pages(pdf):
     txt(fig,.065,.29,r'$Y_m(f)=\int_0^T y_m(t)e^{i2\pi ft}\,dt,\qquad Y_m^*Y_m=|Y_m|^2$',17)
     txt(fig,.065,.209,r'$G_m(d)\simeq\left(\gamma_e^2T^2B_0^2/2\right)\,|Y_m(f)/T|^2\cos(2\pi fd)=P(f)A_m(f,d)$',21)
     txt(fig,.065,.083,'P(f) is the unknown phase-variance power; A is the known filter power times the delay-dependent cosine.\nAssumptions: stationary classical field, uniform random initial phase, weak accumulated phases, identical masks, ideal control.',11.5,color=MUT,linespacing=1.45)
-    pdf.savefig(fig);plt.close(fig)
+    save_page(pdf, fig, png_dir, png_dpi)
 
     # Page 4: timing convention and delay-dependent row construction.
     fig=page(4,'Where the storage delay enters',
@@ -92,7 +115,7 @@ def derivation_pages(pdf):
     txt(fig,.065,.205,'Actual storage waits are 0.2 µs + integer multiples of 1 µs. The selected maximum is 119.2 µs.',12)
     txt(fig,.065,.151,'The 54 frequency columns do not change when a new delay is added; a new measurement row is created.',12)
     txt(fig,.065,.09,'Schematic timing (not to scale); ideal block-start separation used in the current code.\nNo decay or finite-width pulse response is included in this kernel.',10.5,color=MUT,linespacing=1.4)
-    pdf.savefig(fig);plt.close(fig)
+    save_page(pdf, fig, png_dir, png_dpi)
 
     # Page 5: PSD discretization and a worked submatrix from actual selected rows.
     fig=page(5,'From a continuous spectrum to G = AP',
@@ -116,11 +139,16 @@ def derivation_pages(pdf):
     txt(fig,.065,.222,rf'Example row {119+LAGS[4].index(42)}:  $G={sub[2,0]:.4f}(0.10)+{sub[2,1]:.4f}(0.04)+0.01={g[2]:+.5f}$',15)
     txt(fig,.065,.153,'P is shared by all rows for one NV. The example uses synthetic powers 0.10 and 0.04; all other bins are zero.',12)
     txt(fig,.065,.096,'c is a fitted constant residual offset, not a DC magnetic-noise bin. Noise and model error are omitted in this example.\nThe bin powers are phase-variance equivalents; an absolute magnetic PSD needs calibration and division by bin width.',10.8,color=MUT,linespacing=1.45)
-    pdf.savefig(fig);plt.close(fig)
+    save_page(pdf, fig, png_dir, png_dpi)
 
-def main(outdir):
+def main(outdir, png_dpi=300, export_png=True):
     outdir=Path(outdir);outdir.mkdir(parents=True,exist_ok=True)
     path=outdir/'RQS_illustrated_analysis_guide_v2.pdf'
+    if png_dpi <= 0:
+        raise ValueError("png_dpi must be positive")
+    png_dir = outdir / "RQS_illustrated_analysis_guide_v2_pages" if export_png else None
+    if png_dir is not None:
+        png_dir.mkdir(parents=True, exist_ok=True)
     with PdfPages(path,metadata={'Title':'Two-block RQS | Illustrated analysis guide'}) as pdf:
         fig=page(1,'From photon counts to correlation','One NV, one mask, one storage delay: four phase settings produce one G value.')
         ax=fig.add_axes([.07,.29,.44,.44]); names=['Ref A','Ref B','++','+−','−+','−−']; counts=[5,9,6.6,7.4,7.4,6.6]
@@ -136,7 +164,7 @@ def main(outdir):
         txt(fig,.55,.245,r'$G=0.20$',23,weight='bold',color=COL[0])
         txt(fig,.07,.13,'Repeat for 128 mask-delay pairs → 128 G values per NV; 512 phase settings total.',15,weight='bold')
         txt(fig,.07,.086,'Ideal references A and B correspond to the two spin populations; the calibrated sign must be checked.',10,color=MUT)
-        pdf.savefig(fig);plt.close(fig)
+        save_page(pdf, fig, png_dir, png_dpi)
 
         fig=page(2,'What the masks do','Each π pulse reverses the sign of phase accumulation; the Fourier response weights the magnetic frequencies.')
         a=fig.add_axes([.07,.22,.38,.52]); b=fig.add_axes([.54,.22,.39,.52]); fs=np.linspace(0,450,901);hs=filters(fs)
@@ -147,9 +175,9 @@ def main(outdir):
         a.set(xlim=(0,6),ylim=(-1.2,12.3),xlabel='Time within block (µs)',yticks=[],title='Actual pulse-center positions');a.grid(axis='x')
         b.plot(fs,np.average(hs,axis=0,weights=list(map(len,LAGS))),color=INK,lw=2.5,label='Delay-count weighted mean');b.axvline(33.3996,color=MUT,ls='--',lw=1);b.set(xlim=(0,450),ylim=(0,None),xlabel='Frequency (kHz)',ylabel='Normalized filter power',title='Complementary sensitivity');b.legend(fontsize=9,loc='upper right')
         txt(fig,.07,.11,r'$Y_m(f)=\int_0^T y_m(t)e^{i2\pi ft}\,dt$',17);txt(fig,.54,.11,r'$F_m(f)=|Y_m(f)/T|^2$',17)
-        pdf.savefig(fig);plt.close(fig)
+        save_page(pdf, fig, png_dir, png_dpi)
 
-        derivation_pages(pdf)
+        derivation_pages(pdf, png_dir, png_dpi)
 
         fig=page(6,'Why the second block adds frequency information','Two nearby frequencies have similar filter powers but different oscillations with storage delay.')
         ax=fig.add_axes([.075,.27,.58,.47]); lag=np.linspace(0,120,1001); f2=np.array([32.8,41.]); h=filters(f2)[4]; l=np.array(LAGS[4])+.2
@@ -166,7 +194,7 @@ def main(outdir):
         txt(fig,.69,.31,'Opposite signs make the\nfrequencies distinguishable.',12,weight='bold',va='top')
         txt(fig,.075,.155,r'$A_{jk}=F_{m_j}(f_k)\cos(2\pi f_k d_j),\qquad d_j=T+\Delta_j+2t_{\pi/2}$',19)
         txt(fig,.075,.09,'Here tπ/2 = 44 ns. This formula uses identical masks in the two sensing blocks.',11,color=MUT)
-        pdf.savefig(fig);plt.close(fig)
+        save_page(pdf, fig, png_dir, png_dpi)
 
         fig=page(7,'Build the actual sensitivity matrix','128 mask-delay rows × 54 frequency columns; each column is the signature of one frequency.')
         ax=fig.add_axes([.09,.19,.57,.57]); vmax=np.max(abs(A)); im=ax.imshow(A,aspect='auto',cmap='RdBu_r',norm=TwoSlopeNorm(vcenter=0,vmin=-vmax,vmax=vmax),extent=[F[0]-4.1,F[-1]+4.1,128.5,.5],interpolation='nearest');ax.set(xlabel='Frequency (kHz)',ylabel='Mask-delay row');ax.grid(False)
@@ -179,7 +207,7 @@ def main(outdir):
         txt(fig,.75,.59,'G: 128 measured correlations\nA: 128 mask-delay rows × 54 bins\nP: 54 unknown bin powers\nc: unknown constant offset',11.5,va='top',linespacing=1.7)
         txt(fig,.75,.35,'Actual ideal design',13,weight='bold');txt(fig,.75,.30,f'Rank after centering: {np.linalg.matrix_rank(Ac)}\nCondition number: {sv[0]/sv[-1]:.2f}\nGrid spacing: 8.2 kHz\nMaximum delay: 119.2 µs',11.5,va='top',linespacing=1.55)
         txt(fig,.09,.10,'A positive spectral power can produce either positive or negative G because A is signed.',12,weight='bold')
-        pdf.savefig(fig);plt.close(fig)
+        save_page(pdf, fig, png_dir, png_dpi)
 
         fig=page(8,'Forward model versus inverse reconstruction','A known synthetic spectrum generates G; the solver tries to recover that spectrum from noisy G.')
         truth=np.zeros(len(F));truth[3]=.10;truth[4]=.04;truth[19]=.07;offset=.01
@@ -189,7 +217,7 @@ def main(outdir):
         b.plot(F,est[1:],'.-',color=COL[1],label='Reconstructed');b.stem(F,truth,basefmt=' ',linefmt='0.55',markerfmt='.',label='Input');b.set(xlim=(0,450),ylim=(0,.12),xlabel='Frequency (kHz)',ylabel='Bin power',title='3. Recovered spectrum');b.legend(fontsize=9)
         c.plot(np.arange(1,129),obs,'.',ms=4,color=MUT,label='2. Synthetic noisy G');c.plot(np.arange(1,129),pred,color=COL[1],lw=1.4,label='4. Predicted G from fit');c.plot(np.arange(1,129),clean,ls='--',lw=.9,color=COL[0],alpha=.7,label='Noise-free G');c.set(xlabel='Measurement row',ylabel='Correlation G');c.legend(ncol=3,fontsize=9,loc='upper right')
         txt(fig,.08,.075,f'Illustration only: independent Gaussian noise SD = {noise:.3f}, offset = {offset:.2f}, λ = 0.03. Noise level is not a measured SCC uncertainty.',10.5,color=MUT)
-        pdf.savefig(fig);plt.close(fig)
+        save_page(pdf, fig, png_dir, png_dpi)
 
         fig=page(9,'Regularization and evidence of a real peak','Fit the measurements without interpreting every fluctuation as a spectral feature.')
         a=fig.add_axes([.075,.41,.53,.32]);
@@ -202,15 +230,20 @@ def main(outdir):
         for j,(t,desc) in enumerate([('Reference contrast','Reject or flag unreliable NV readout.'),('Residuals','Look for systematic mask/delay structure.'),('Split-run reconstruction','Check repeatability with independent runs.'),('Held-out prediction','Compare against a constant-only model.'),('Physical controls','Check phase sign, pulse errors and decay.')]):
             y=.665-j*.101;txt(fig,.65,y,t,12,weight='bold',color=COL[0]);txt(fig,.65,y-.038,desc,10.7,color=MUT)
         txt(fig,.075,.10,'8.2 kHz is a reconstruction grid, not a demonstrated resolution. Strongly coupled nuclei may need a quantum model.',11,weight='bold')
-        pdf.savefig(fig);plt.close(fig)
+        save_page(pdf, fig, png_dir, png_dpi)
     print(path, 'condition',sv[0]/sv[-1], 'rank',np.linalg.matrix_rank(Ac))
+    if png_dir is not None:
+        print(f'Exported {len(PAGE_NAMES)} PNG pages at {png_dpi} DPI: {png_dir}')
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--outdir',type=Path,default=None);args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--outdir',type=Path,default=None)
+    p.add_argument('--png-dpi',type=int,default=300,help='PNG export resolution (default: 300)')
+    p.add_argument('--pdf-only',action='store_true',help='Skip individual PNG exports')
+    args=p.parse_args()
     if args.outdir is None:
         try:
             from utils import data_manager as dm
             args.outdir=dm.get_output_folder(__file__)
         except ImportError:
             p.error('Specify --outdir outside Dioptric.')
-    main(args.outdir)
+    main(args.outdir, png_dpi=args.png_dpi, export_png=not args.pdf_only)
