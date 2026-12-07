@@ -47,7 +47,8 @@ def get_seq(pulse_streamer, config, args):
     seq.setDigital(do_daq_gate, gate_train)
 
     # Laser train: on continuously during both measurements
-    laser_train = [(int(period), HIGH)]
+    # laser_train = [(int(period), HIGH)]
+    laser_train = [(int(period), LOW)]
     tb.process_laser_seq(seq, readout_vkey, laser_train)
 
     tisapph_train = [(int(period), HIGH)]
@@ -61,6 +62,6 @@ def get_seq(pulse_streamer, config, args):
 if __name__ == "__main__":
     config = common.get_config_dict()
     # Keep 4-arg shape for compatibility; laser args are ignored
-    args = [500_000, 10_000_000, "laser_INTE_520", 1.0]
+    args = [0, 10e6, "tisapph_laser", 1.0]
     seq, ret_vals, period = get_seq(None, config, args)
     seq.plot()

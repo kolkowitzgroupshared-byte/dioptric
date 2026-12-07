@@ -1,0 +1,14 @@
+60 runs pooled from 12 file(s) onto a 118-point grid, 800-917 nm
+overlap mode: first, 12 segment(s) drawn as separate lines
+seg1	2026_07_09-12_57_19-(Wu).txt	5/5 runs	300000 reps/run	850-860 nm (11 pts)
+seg2	2026_07_10-09_14_52-(Wu).txt	5/5 runs	300000 reps/run	860-870 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg3	2026_07_11-09_18_42-(Wu).txt	5/5 runs	300000 reps/run	870-880 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg4	2026_07_12-07_02_43-(Wu).txt	5/5 runs	300000 reps/run	880-890 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg5	2026_07_13-03_37_06-(Wu).txt	5/5 runs	300000 reps/run	840-850 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg6	2026_07_14-07_11_22-(Wu).txt	5/5 runs	300000 reps/run	830-840 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg7	2026_07_15-06_07_10-(Wu).txt	5/5 runs	300000 reps/run	820-830 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg8	2026_07_16-04_24_09-(Wu).txt	5/5 runs	300000 reps/run	810-820 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg9	2026_07_17-05_31_53-(Wu).txt	5/5 runs	300000 reps/run	800-810 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg10	2026_07_19-18_25_59-(Wu).txt	5/5 runs	300000 reps/run	890-900 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg11	2026_07_20-16_05_04-(Wu).txt	5/5 runs	300000 reps/run	900-910 nm (11 pts)	-1 pt(s) ceded to an earlier scan
+seg12	2026_07_21-05_59_43-(Wu).txt	5/5 runs	300000 reps/run	910-917 nm (8 pts)	-1 pt(s) ceded to an earlier scan

@@ -23,9 +23,15 @@ import time
 import labrad
 import numpy as np
 
+
+import majorroutines.confocal.confocal_tisapph_counts_vs_power as tisapph_counts_power
+import majorroutines.confocal.confocal_tisapph_PLE_pd_dig as tisapph_PLE
+import majorroutines.confocal.confocal_pulsed_odmr_pd as pulsed_odmr_pd
+import majorroutines.confocal.confocal_resonance_singlet_scan_pd_powerlock as tisapph_singlet_scan_pd_powerlock
 import majorroutines.calibration.calibrate_z_axis as calibrate_z_axis
 import majorroutines.calibration.optimize_xy as optimize_xy
 import majorroutines.calibration.optimize_z_PI as optimize_z_PI
+import majorroutines.calibration.optimize_z_PI_pd as optimize_z_PI_pd
 # import majorroutines.confocal.determine_standard_readout_params as determine_standard_readout_params
 # import majorroutines.confocal.g2_measurement as g2_measurement
 import majorroutines.confocal.confocal_image_sample as image_sample
@@ -34,27 +40,35 @@ import majorroutines.confocal.confocal_t1 as t1
 # import majorroutines.confocal.optimize_magnet_angle as optimize_magnet_angle
 # import majorroutines.confocal.pulsed_resonance as pulsed_resonance
 import majorroutines.confocal.confocal_rabi as rabi
+import majorroutines.confocal.confocal_rabi_pd as rabi_pd
+import majorroutines.confocal.confocal_tisapph_pol_readout_scan as tisapph_pol_readout_scan
 # import majorroutines.confocal.confocal_test_simple_spin_contrast as test_simple_spin_contrastimport majorroutines.confocal.confocal_tisapph_delay_cal as confocal_tisapph_delay_cal
 # import majorroutines.confocal.confocal_resonance as resonance
 import majorroutines.confocal.confocal_tisapph_readout_delay as tisapph_readout_delay
 # import majorroutines.confocal.ramsey as ramsey
+import majorroutines.confocal.confocal_pulsed_resonance as pulsed_resonance
 import majorroutines.confocal.confocal_resonance as resonance
+import majorroutines.confocal.confocal_resonance_pd_dig as resonance_pd
+import majorroutines.confocal.confocal_resonance_pd_scope as resonance_pd_scope
+import majorroutines.confocal.Measure_contrast_SNR_pd as scpd
 import majorroutines.confocal.confocal_optimize_green_readout as optimize_green_readout_time
 import majorroutines.confocal.confocal_optimize_apd_gate_width as optimize_apd_gate_width
 import majorroutines.confocal.confocal_optimize_transient as optimize_transient
 import majorroutines.confocal.optimize_green_power as optimize_green_power
+import majorroutines.confocal.optimize_tisapph_power as optimize_tisapph_power
 import majorroutines.confocal.confocal_resonance_singlet_scan as resonance_tisapph_singlet_scan
+import majorroutines.confocal.confocal_resonance_singlet_scan_pd as resonance_tisapph_singlet_scan_pd
 import majorroutines.confocal.confocal_odmr_tisapph_short as odmr_tisapph_short
 import majorroutines.confocal.confocal_apd_gate_overlap_scan as find_apd_gate_overlap
+import majorroutines.confocal.confocal_tisapph_pol_readout_wavelength_power_scan as tisapph_pol_readout_wl_power
 # import majorroutines.confocal.spin_echo as spin_echo
 import majorroutines.confocal.confocal_drift_loop_monitor as confocal_drift_loop_monitor
-
 import majorroutines.confocal.confocal_tisapph_duration_scan as tisapph_duration_scan
 import majorroutines.confocal.confocal_stationary_count as stationary_count
 import majorroutines.confocal.confocal_stationary_count_Tisapph as stationary_count_Tisapph
 import majorroutines.confocal.z_scan_1d as z_scan_1d
 import majorroutines.confocal.z_scan_2d as z_scan_2d
-
+import majorroutines.confocal.confocal_resonance_singlet_probe_sweep_pd as resonance_tisapph_singlet_probe_sweep_pd
 # import majorroutines.confocal.t1_dq_main as t1_dq_main
 import majorroutines.targeting as targeting
 import utils.tool_belt as tool_belt
@@ -65,6 +79,7 @@ from utils import common, kplotlib as kpl
 from utils import data_manager as dm
 from utils import positioning as pos
 from utils.constants import Axes, CoordsKey, NVSig, VirtualLaserKey
+from majorroutines.confocal import confocal_stationary_count_Tisapph_pd
 
 # from utils.tool_belt import States
 
@@ -200,6 +215,124 @@ def do_optimize_z_atto(nv_sig, num_steps=20, step_size=1, scan_direction="down")
     return opti_z
 
 
+# -*- coding: utf-8 -*-
+"""
+Control-panel wrapper for the PD/DAQ z-scan.
+
+Paste this into the same control panel that holds do_optimize_z_PI, next to it
+rather than over it -- keeping both means you can run the APD version on the
+same sample and check the two agree on where the layer is.
+
+Needs, at the top of the control panel:
+
+    from majorroutines import optimize_z_PI_pd
+"""
+
+
+def do_optimize_z_PI_pd(
+    nv_sig, voltage_start, voltage_end, step_size=0.01, num_averages=3,
+    vrange=10.0, srate=20_000, readout_ns=None, baseline_mode="pre",
+):
+    """Optimize Z for the PI E-709 piezo using the PD + DAQ6510 readout.
+
+    Drop-in replacement for do_optimize_z_PI. Same arguments, same return
+    (the optimal voltage), but the brightness it maximises is VOLTS ABOVE THE
+    DARK LEVEL rather than photon counts, so the printed numbers are not
+    comparable to the APD version's -- only the fitted position is.
+
+    Parameters
+    ----------
+    nv_sig : NVSig
+        NV center parameters (pulse durations, laser settings)
+    voltage_start, voltage_end : float
+        Scan range (V), each within [1.0, 9.0].
+    step_size : float, optional
+        Voltage step size (V). Default 0.01 V (10 mV).
+    num_averages : int, optional
+        Readouts averaged per position. Default 3. Each is its own trigger and
+        its own burst, so their scatter is a real error bar and the Gaussian
+        fit is weighted by it -- with num_averages=1 there is none and the fit
+        runs unweighted.
+    vrange : float or "auto", optional
+        DAQ digitize range. "auto" (default) picks it from one priming
+        capture. There is NO autorange in digitize mode, so a hardcoded value
+        that is too small clips silently.
+    srate : int, optional
+        DAQ sample rate. 20 kS/s is plenty for a millisecond readout; the
+        1 MS/s the singlet scan uses would only cost transfer time here.
+    baseline_mode : str, optional
+        'pre' (default), 'tail', 'both' or 'none'. See the routine docstring.
+
+    Returns
+    -------
+    float or None
+        Optimal voltage (V), or None if optimization failed.
+
+    Examples
+    --------
+    do_optimize_z_PI_pd(nv_sig, 3.90, 4.10)                    # 20 x 10 mV
+    do_optimize_z_PI_pd(nv_sig, 3.90, 4.02, step_size=0.005)   # fine
+    do_optimize_z_PI_pd(nv_sig, 1.0, 9.0, step_size=0.1)       # full range
+    """
+    results = optimize_z_PI_pd.optimize_z_PI_pd(
+        nv_sig,
+        voltage_start=voltage_start,
+        voltage_end=voltage_end,
+        step_size=step_size,
+        num_averages=num_averages,
+        move_to_optimal=False,
+        save_data=True,
+        use_position_feedback=False,   # qPOS() times out in external control mode
+        vrange=vrange,
+        srate=srate,
+        readout_ns=readout_ns,
+        baseline_mode=baseline_mode,
+    )
+
+    opti_voltage = results.get("opti_voltage")
+    opti_counts = results.get("opti_counts")
+
+    if opti_voltage is None:
+        print("Z optimization FAILED -- no usable data")
+        return None
+
+    print(f"Z optimization complete: V={opti_voltage:.4f}")
+    if opti_counts is not None:
+        print(f"  Brightness at optimal: {opti_counts:+.6f} V above dark")
+    if results.get("fwhm_um") is not None:
+        print(f"  Layer FWHM: {results['fwhm_um']:.2f} µm")
+    if results.get("n_points_failed"):
+        print(f"  {results['n_points_failed']} point(s) failed to capture")
+
+    return opti_voltage
+
+
+def do_check_pd_readout(nv_sig, **kwargs):
+    """One capture, plotted, before committing to a scan.
+
+    Run this the first time you use the PD path on a new alignment. It says
+    whether the trigger arrives, which way up the diode is, whether the windows
+    sit on the laser pulse, and what the per-repetition SNR is.
+    """
+    return optimize_z_PI_pd.check_pd_readout(nv_sig, **kwargs)
+
+
+
+
+
+
+def do_tisapph_duration_scan_singlet_pd(
+    nv_sig, wavelength_nm=855.0, probe_list_ns=None,num_reps=4096, num_cycles=12,
+        ):
+        resonance_tisapph_singlet_probe_sweep_pd.main(
+            nv_sig, 
+            wavelength_nm=wavelength_nm, 
+            probe_list_ns=probe_list_ns,
+            num_reps=num_reps, 
+            num_cycles=num_cycles,
+        )
+
+
 def do_optimize_z_PI(
     nv_sig, voltage_start, voltage_end, step_size=0.01, num_averages=3
 ):
@@ -241,6 +374,7 @@ def do_optimize_z_PI(
         num_averages=num_averages,
         move_to_optimal=True,
         save_data=True,
+        fit_method="max",
         use_position_feedback=False,  # qPOS() times out in external control mode
     )
 
@@ -516,7 +650,12 @@ def do_compensate_for_drift(nv_sig):
 #         # nv_minus_initialization=nv_minus_initialization,
 #         # nv_zero_initialization=nv_zero_initialization,
 #     )
-
+def do_check_gate_timing_pd(nv_sig, uwave_ind=0, num_reps=20000):
+    resonance_tisapph_singlet_scan_pd.check_gate_timing(
+        nv_sig=nv_sig,
+        uwave_ind=uwave_ind,
+        num_reps=num_reps,
+    )
 
 def do_stationary_count(nv_sig, disable_opt=None, save_data=False, save_file_path=None):
     """
@@ -875,30 +1014,210 @@ def do_z_scan_3d(nv_sig):
 #     )
 
 
+def do_pulsed_odmr_pd(nv_sig, freq_center_ghz=2.9098,freq_range_ghz=0.04,num_steps=51,num_reps=2000,num_runs=6,pi_pulse_ns=161.6):
+    pulsed_odmr_pd.main(
+        nv_sig,
+        freq_center_ghz=freq_center_ghz,   # was uwave_freq_ghz; now the CENTER of the sweep
+        freq_range_ghz=freq_range_ghz,      # full width: 2.8898 to 2.9298 GHz
+        num_steps=num_steps,             # frequency points
+        num_reps=num_reps,
+        num_runs=num_runs,
+        uwave_ind=0,
+        uwave_power_dbm=7,        # must be the power your Rabi used
+        pi_pulse_ns=pi_pulse_ns,         # put your Rabi pi pulse (ns) here; None = config value
+        polarization_ns=2000,
+        readout_ns=1000,
+        gap_ns=2000,
+        trig_trim_ns=0,
+        vrange=10.0,
+        pd_sign=1.0,
+        offset_v=-0.077,
+        optimize_between_runs=False,
+        do_plot=True,
+        do_save=True,
+    )
+
+def do_pulsed_odmr_pd_check(nv_sig, uwave_freq_ghz=2.9098,num_reps=2000,pi_pulse_ns=161.6):
+    pulsed_odmr_pd.check_readout_windows(
+        nv_sig,
+        uwave_freq_ghz=uwave_freq_ghz,    # on resonance
+        num_reps=num_reps,
+        uwave_ind=0,
+        uwave_power_dbm=7,
+        pi_pulse_ns=pi_pulse_ns,         # same pi pulse as above
+        polarization_ns=50000,
+        readout_ns=1000,
+        gap_ns=0,
+        vrange=1.0,
+        pd_sign=1.0,
+        offset_v=-0.077,
+    )
+
+
+
+
+
 def do_rabi(nv_sig):
     rabi.main(
         nv_sig=nv_sig,
-        num_reps=int(10e4),
-        num_runs=10, #testing
+        num_reps=5000,
+        num_runs=20, #testing
         min_tau=20,  # ns
         max_tau=500,  # ns (480+min_tau)
-        num_steps=51,  # 1 step every ~5-10ns
+        num_steps=25,  # 1 step every ~5-10ns
         uwave_ind=0,
-        uwave_freq_ghz=2.822,#2.8218, #2.820, #2.8513,  # Change to target ms=+1 or ms=-1 transition
+        uwave_freq_ghz=2.9095,#2.8218, #2.820, #2.8513,  # Change to target ms=+1 or ms=-1 transition
         optimize_between_runs=False,  # Set to false to turn off optimize between runs
+    )
+
+def do_rabi_pd(nv_sig):
+    rabi_pd.main(
+        nv_sig,
+        num_reps=1000,
+        num_runs=5,
+        min_tau=0,
+        max_tau=500,
+        num_steps=51,
+        uwave_ind=0,
+        uwave_freq_ghz= 2.9098,#2.9090,#2.7613,
+        uwave_power_dbm=7,
+        polarization_ns=None,
+        readout_ns=1000,
+        #   readout_ns=300,
+        gap_ns=2000,
+        tail_ns=2000,
+        vrange=10.0,
+        pd_sign=1.0,
+        offset_v=-0.077,
+        uwave_delay_ns=151,
+        laser_delay_ns=0,
+        optimize_between_runs=False,
+        do_plot=True,
+        do_save=True,
+        align_ns=340,
+    )
+
+
+def do_tisapph_pol_readout_scan(
+        nv_sig,
+        num_reps=int(1e4),  # per grid point per run
+        num_runs=10,
+        pol_durations_ns=[500, 1000, 2000, 5000, 10000],  # None -> SPIN_POL from pulse_durations
+        readout_durations_ns=[100, 200, 300, 500, 750, 1000, 2000]):
+    """Spin contrast vs Ti:Sapph polarization x readout duration, fixed pi pulse.
+ 
+    Like do_rabi, but the roles are swapped: tau is FIXED (pi pulse from
+    cryo.py) and pol / readout are SCANNED, so they are given as lists here
+    instead of being read from nv_sig.pulse_durations. Set a list to None to
+    not scan that axis: it then uses your SPIN_POL / SPIN_READOUT value from
+    pulse_durations below, exactly like do_rabi. The dark gaps around the MW
+    pulse are fixed at 200 ns, same as rabi.py.
+ 
+    Statistics: ~1% contrast precision needs ~2e4 photons per arm per grid
+    point; check the printed ref counts and raise num_reps / num_runs if needed.
+    """
+    tisapph_pol_readout_scan.main(
+        nv_sig,
+        num_reps=num_reps,  # per grid point per run
+        num_runs=num_runs,
+        pol_durations_ns=pol_durations_ns,  # None -> SPIN_POL from pulse_durations
+        readout_durations_ns=readout_durations_ns,  # None -> SPIN_READOUT from pulse_durations
+        uwave_ind=0,
+        uwave_freq_ghz=None,  # None -> cryo.py "frequency" (2.9095 GHz)
+        pi_pulse_ns=None,  # None -> cryo.py "pi_pulse" (142.3 -> 142 ns)
+        uwave_power_dbm=None,  # None -> cryo.py "uwave_power" (7 dBm). NOTE: do_rabi runs at 10 dBm (confocal_rabi default); use the power the pi pulse was measured at
+        pol_laser="laser_TISAPPH",  # e.g. "laser_COBO_520" for green init + Ti:Sapph readout
+        readout_laser="laser_TISAPPH",
+        tisapph_wavelength_nm=None,  # e.g. 720.0 to set it first; None = leave as is
+        shuffle_steps=True,
+        optimize_between_runs=False,
+    )
+
+
+
+
+def do_tisapph_pol_readout_wl_power_scan(
+    nv_sig,
+    wavelengths_nm=[720.0, 710.0, 700.0],      # put the one with the least power LAST (plate is calibrated there)
+    target_powers_w=[0.5e-3, 1.0e-3, 1.5e-3],  # W, CW toward the dichroic; same list at every wavelength
+    num_reps=int(8000),
+    num_runs=10,
+    pol_durations_ns=[1000, 10000, 100000, 1000000],
+    readout_durations_ns=[250, 583, 1150, 2000]):
+    tisapph_pol_readout_wl_power.main(
+        nv_sig,
+        wavelengths_nm=wavelengths_nm,
+        target_powers_w=target_powers_w,
+        num_reps=num_reps,
+        num_runs=num_runs,
+        pol_durations_ns=pol_durations_ns,
+        readout_durations_ns=readout_durations_ns,
+        uwave_ind=0,
+        uwave_power_dbm=None,  # None -> cryo.py (7 dBm); use the power your pi pulse was measured at
+        pol_laser="laser_TISAPPH",
+        readout_laser="laser_TISAPPH",
+        relock_every_run=True,
+        skip_unreachable=True,
+        aom_warmup_s=300,
+        # pd_calibration=r"G:\nvdata\pc_cryo\...\<your new PD calibration>.txt",
+    )
+
+def do_pulsed_resonance(nv_sig):
+    pulsed_resonance.main(
+        nv_sig,
+        freq_center_ghz=2.869332,#2.869332,#2.8165,#2.83,#2.869332,#2.85,#2.8215,#2.8215,#2.8206,#2.869332, #2.869332,#2.82,#2.8316,#2.8333,
+        freq_span_mhz=200,
+        num_steps=51,
+        num_reps=2000,#20e4,
+        num_runs=20,
+        uwave_ind=0,
+        optimize_between_runs=False,
     )
 
 
 def do_resonance(nv_sig):
     resonance.main(
         nv_sig,
-        freq_center_ghz=2.869332,#2.8165,#2.83,#2.869332,#2.85,#2.8215,#2.8215,#2.8206,#2.869332, #2.869332,#2.82,#2.8316,#2.8333,
+        freq_center_ghz=2.869332,#2.869332,#2.8165,#2.83,#2.869332,#2.85,#2.8215,#2.8215,#2.8206,#2.869332, #2.869332,#2.82,#2.8316,#2.8333,
         freq_span_mhz=200,
-        num_steps=100,
+        num_steps=101,
         num_reps=1,#20e4,
-        num_runs=5,
+        num_runs=50,
         uwave_ind=0,
         optimize_between_runs=False,
+    )
+
+def do_resonance_pd(nv_sig):
+    resonance_pd.main(
+        nv_sig,
+        freq_center_ghz=2.9098,#2.9111,#2.869332,#2.9110,#2.869332,#2.832,#2.869332,#2.8165,#2.83,#2.869332,#2.85,#2.8215,#2.8215,#2.8206,#2.869332, #2.869332,#2.82,#2.8316,#2.8333,
+        freq_span_mhz=20,
+        num_steps=51,
+        num_reps=1,#20e4,
+        num_runs=10,
+        uwave_ind=0,
+        optimize_between_runs=False,
+    )
+
+    
+def do_resonance_pd_scope(nv_sig):
+    resonance_pd_scope.main(
+        nv_sig,
+        freq_center_ghz=2.869332,#2.9110,#2.869332,#2.832,#2.869332,#2.8165,#2.83,#2.869332,#2.85,#2.8215,#2.8215,#2.8206,#2.869332, #2.869332,#2.82,#2.8316,#2.8333,
+        freq_span_mhz=600,
+        num_steps=101,
+        num_reps=1,#20e4,
+        num_runs=10,
+        uwave_ind=0,
+        optimize_between_runs=False,
+    )
+
+
+def do_check_scope_readout(freq):
+    resonance_pd_scope.check_readout_windows(
+        freq,            # MW frequency to sit at, GHz
+        num_reps=200,    # periods to average
+        uwave_ind=0,
     )
 
 
@@ -917,6 +1236,18 @@ def do_optimize_green_readout_time(nv_sig):
         uwave_ind=0,
         optimize_between_runs=False,
     )
+
+def do_SNR_pd(nv_sig):
+    scpd.main(
+    nv_sig,
+    freq_center_ghz=2.9098,   # from your ODMR — must be ON resonance
+    num_reps=20000,           # per run
+    num_runs=40,
+    uwave_ind=0,
+    readout_ns=1000,
+    window_pad=(0, 0),
+)
+
 
 
 def do_optimize_apd_gate_width(nv_sig):
@@ -978,8 +1309,8 @@ def do_optimize_transient(nv_sig):
 
 def do_tisapph_singlet_scan(
     nv_sig,
-    wavelength_start_nm=850,
-    wavelength_stop_nm=860,
+    wavelength_start_nm=840,
+    wavelength_stop_nm=850,
     num_steps=11,
     probe_ns=1e6,
 ):
@@ -1003,6 +1334,264 @@ def do_tisapph_singlet_scan(
         control_coords_key=None,          # NEW — defaults to CoordsKey.PIXEL if None
     )
 
+def do_tisapph_singlet_scan_pd_powerlock(
+    nv_sig,
+    wavelength_start_nm=850,
+    wavelength_stop_nm=880,
+    num_steps=16,
+    probe_ns=5e3,
+    target_power_w=20e-3,          # NEW: power between PBS and dichroic, W
+):
+    tisapph_singlet_scan_pd_powerlock.main(
+        nv_sig,
+        wavelength_start_nm=wavelength_start_nm,
+        wavelength_stop_nm=wavelength_stop_nm,
+        num_steps=num_steps,
+        num_reps=25000,
+        num_runs=20,
+        uwave_ind=0,
+        uwave_freq_ghz=2.9098,
+        uwave_power_dbm=7,
+        probe_ns=probe_ns,
+        readout_ns=1000,
+        pol_ns=None,
+        pre_ns=5000,
+        post_ns=10000,
+        trig_trim_ns=0,
+        gap_ns=5000,
+        do_plot=True,
+        shuffle=True,
+        settle_s=1.0,              # CHANGED from 0.3
+        # ---- PD / DAQ ----
+        vrange=0.1,
+        srate=1_000_000,
+        offset_v=0.0,
+        pd_sign=None,
+        digitizer=None,
+        reps_per_arm=None,
+        max_samples_per_arm=12_000,
+        baseline_mode="tail",
+        window_override=None,
+        prime_reps=32,
+        check_edges="first",
+        metric_mode="pooled",
+        alt_mode=4,
+        # ---- power lock ----
+        target_power_w=target_power_w,     # NEW, required
+        lock_tolerance=0.01,               # optional: 1 % of target
+        lock_readings=5,                   # optional: readings per plate angle
+        pm_average_count=50,               # optional: samples per meter reading
+        check_power_after=True,            # optional: re-read power after each point
+    )
+
+
+def do_tisapph_counts_power(
+        nv_sig,
+        wavelength_nm=720,
+        target_powers_w=10.0,
+        count_time_s=120,
+        aom_warmup_s=300,
+):
+    tisapph_counts_power.main(
+        nv_sig,
+        wavelength_nm=wavelength_nm,
+        target_powers_w=target_powers_w,
+        count_time_s=count_time_s,
+        aom_warmup_s=aom_warmup_s,
+    )
+
+
+def do_tisapph_PLE(
+    nv_sig,
+    wavelengths_nm=850,
+    num_reps=16,
+    num_runs=1,
+    target_power_w=20e-3,          # NEW: power between PBS and dichroic, W
+):
+    tisapph_PLE.main(
+            nv_sig,
+            wavelengths_nm=wavelengths_nm,
+            target_power_w=target_power_w,
+            num_reps=num_reps,
+            num_runs=num_runs,                   # everything below is keyword-only
+            readout_ns=tisapph_PLE.DEFAULT_READOUT_NS,
+            dark_ns=None,
+            post_ns=tisapph_PLE.DEFAULT_POST_NS,
+            skip_ns=tisapph_PLE.DEFAULT_SKIP_NS,
+            srate=None,
+            vrange=0.1,
+            pd_sign=1.0,
+            mains_hz=60.0,
+            scan_order="shuffle",
+            meter_after_aom=True,
+            tisapph_channel=None,
+            settle_s=1.0,
+            dark_wait_s=tisapph_PLE.DARK_WAIT_S,
+            tolerance=0.01,
+            readings_per_step=5,
+            num_power_readings=5,
+            average_count=20,
+            recalibrate_every=None,
+            min_power_w=10e-9,
+            leak_calibration=(tisapph_PLE.tpl.LEAK_CAL_INPUT, tisapph_PLE.tpl.LEAK_CAL_LEAK),
+            leak_smooth_nm=tisapph_PLE.tpl.LEAK_SMOOTH_NM,
+            check_power_after=True,
+            optimize_between_runs=False,
+            verify_triggers=True,
+            do_plot=True,
+    )
+
+
+
+
+
+
+
+def do_tisapph_singlet_scan_pd(
+    nv_sig,
+    wavelength_start_nm=850,
+    wavelength_stop_nm=880,
+    num_steps=16,
+    probe_ns=5e3,
+):
+    resonance_tisapph_singlet_scan_pd.main(
+        nv_sig,
+        wavelength_start_nm = wavelength_start_nm,
+        wavelength_stop_nm = wavelength_stop_nm,
+        num_steps=num_steps,
+        num_reps=100_000,
+        num_runs=16,
+        uwave_ind=0,
+        uwave_freq_ghz=2.8311,
+        uwave_power_dbm=7,
+        probe_ns=probe_ns,
+        readout_ns=1000,
+        pol_ns=None,
+        pre_ns=5000,
+        post_ns=10000,
+        trig_trim_ns=0,
+        gap_ns=0,
+        do_plot=True,
+        shuffle=True,
+        settle_s=0.3,
+        # ---- PD / DAQ ----
+        vrange=1.0,
+        srate=1_000_000,
+        offset_v=0.0,
+        pd_sign=None,
+        digitizer=None,
+        reps_per_arm=None,
+        max_samples_per_arm=12_000,
+        baseline_mode="tail",
+        window_override=None,
+        prime_reps=32,
+        check_edges="first",
+        metric_mode="pooled",  
+        alt_mode=4,     
+    )
+def do_stationary_count_pd(nv_sig, disable_opt=None):
+    run_time = 60 * 10**9  # ns, width of the rolling plot window
+    confocal_stationary_count_Tisapph_pd.main(
+        nv_sig,
+        run_time,
+        daq_visa_address="TCPIP0::192.168.0.131::inst0::INSTR",
+        pd_saturation_V=10.0,  # your detector's maximum output
+        disable_opt=disable_opt,
+    )
+
+def do_tisapph_singlet_probe_sweep_check(nv_sig):
+    """30 s. Run ONCE before the sweep.
+
+    Confirms the DAQ trigger model re-arms at probe_ns = 0, where gate spacing
+    bottoms out near 18 us instead of the 1 ms the wavelength scans ran at.
+    If edges are dropped, floor the probe list above the shortest value that works.
+    """
+    resonance_tisapph_singlet_scan_pd.check_gate_timing(
+        nv_sig,
+        uwave_ind=0,
+        num_reps=20,
+        probe_ns=0,
+        readout_ns=1000,
+        pol_ns=None,
+        pre_ns=5000,
+        post_ns=10000,
+        trig_trim_ns=0,
+        gap_ns=1000,
+        vrange=1.0,
+        srate=1_000_000,
+        uwave_freq_ghz=2.8311,
+        uwave_power_dbm=7.0,
+        do_plot=True,
+    )
+
+
+def do_tisapph_singlet_probe_sweep(
+    nv_sig,
+    wavelength_nm=858.0,
+    num_cycles=30,
+    num_reps=10_000,
+    probe_ns_list=(0, 50_000, 100_000, 200_000, 350_000, 500_000,
+               1_000_000, 2_000_000, 3_000_000, 5_000_000, 8_000_000),
+    frozen=None,
+):
+    """Ti:sapph probe-duration sweep at one fixed wavelength.
+
+    Points are placed for T1 ~ 3.4 ms: the null at 0, then 0.5-8 ms to
+    bracket the predicted ~3.8 ms peak. Sub-300 us points are omitted --
+    the model predicts <0.03 pp there against ~0.3 pp noise.
+    """
+    sweep = resonance_tisapph_singlet_probe_sweep_pd
+
+    probes = sweep.build_probe_list_ns(probe_ns_list=list(probe_ns_list))
+
+    if frozen is None:
+        frozen = sweep.freeze_windows(
+            nv_sig,
+            wavelength_nm=wavelength_nm,
+            probe_ns=int(probes.max()),
+            uwave_ind=0,
+            readout_ns=1000,
+            pol_ns=None,
+            pre_ns=5000,
+            post_ns=10000,
+            gap_ns=1000,
+            trig_trim_ns=0,
+            vrange=1.0,
+            srate=1_000_000,
+            pd_sign=None,
+            digitizer=None,
+            prime_reps=32,
+            baseline_mode="tail",
+        )
+
+    raw = sweep.sweep_probe_ns(
+        nv_sig,
+        wavelength_nm=wavelength_nm,
+        probe_list_ns=probes,
+        num_reps=num_reps,
+        num_cycles=num_cycles,
+        uwave_ind=0,
+        uwave_freq_ghz=2.8311,
+        uwave_power_dbm=7.0,
+        readout_ns=1000,
+        pol_ns=None,
+        pre_ns=5000,
+        post_ns=10000,
+        gap_ns=1000,
+        trig_trim_ns=0,
+        vrange=1.0,
+        srate=1_000_000,
+        pd_sign=None,
+        digitizer=None,
+        baseline_mode="tail",
+        frozen=frozen,
+        settle_s=0.3,
+        do_plot=True,
+        do_save=True,
+        metric_mode="per_run",
+    )
+    return raw, frozen
+
 def do_tisapph_duration_scan(nv_sig):
     tisapph_duration_scan.main(
         nv_sig,
@@ -1017,6 +1606,7 @@ def do_tisapph_duration_scan(nv_sig):
         settle_s=0.3,
         optimize_between_runs=True,
     )
+
  
 
 
@@ -1061,16 +1651,16 @@ def do_drift_loop_monitor(nv_sig, total_duration_s=8 * 3600, pause_between_s=5*6
 #         optimize_between_runs=True,
 #     )
 
-def do_test_simple_spin_contrast(nv_sig):
-    test_simple_spin_contrast.main(
-    nv_sig,
-    uwave_freq_ghz=2.8214,
-    num_reps=200000,
-    num_runs=10,
-    uwave_ind=0,
-    optimize_between_runs=True,
-    do_plot=True,
-)
+# def do_test_simple_spin_contrast(nv_sig):
+#     test_simple_spin_contrast.main(
+#     nv_sig,
+#     uwave_freq_ghz=2.8214,
+#     num_reps=200000,
+#     num_runs=10,
+#     uwave_ind=0,
+#     optimize_between_runs=True,
+#     do_plot=True,
+# )
 
 
 def do_optimize_green_power(nv_sig):
@@ -1099,6 +1689,39 @@ def do_optimize_green_power(nv_sig):
         randomize_power_order=True,
         do_plot=True,
     )
+
+def do_optimize_tisapph_power(nv_sig):
+    """Sweep Ti:Sapph power at one wavelength (and optionally readout duration)
+    and measure spin-readout SNR at each point. Power is set with
+    HwpPowerLock.set_power after one plate calibration at the start, which
+    briefly passes full transmission. Targets the plate can't reach are
+    skipped; the plot uses the power the lock actually reached.
+
+    Microwave settings (freq, power, pi_pulse) override the VirtualSigGens
+    config for this run only; the plate is left at the last power on exit.
+    """
+    optimize_tisapph_power.main(
+        nv_sig,
+        wavelength_nm=722.0,
+        # Targets between the PBS and the dichroic, in mW. The reachable
+        # range is printed after the plate calibration.
+        powers_mW=[1, 2, 3, 4, 5, 6, 7, 8, 9],
+        readout_times_ns=[610],
+        num_reps=int(1e6),
+        num_runs=5,
+        uwave_ind=0,
+        uwave_freq_ghz=2.8200,
+        uwave_power_dbm=10.0,
+        pi_pulse_ns=96.4,
+        lock_tolerance=0.01,
+        wavelength_settle_s=5,
+        optimize_between_runs=True,
+        optimize_every_n_powers=16,
+        randomize_power_order=True,
+        do_plot=True,
+    )
+
+
 def do_tisapph_readout_delay(nv_sig):
     """Sweep the dark gap between Ti:sapph turn-OFF and the readout window
     opening, with no microwaves. Two gates per rep:
@@ -1114,14 +1737,15 @@ def do_tisapph_readout_delay(nv_sig):
     """
     tisapph_readout_delay.main(
         nv_sig,
-        tisapph_ns=2e3,        # fixed TiSapph pulse duration (ns)
-        min_delay_ns=900,
-        max_delay_ns=1200,       # zoom into the sub-µs decay first
-        num_steps=10,
-        num_reps=int(20e4),
+        tisapph_ns=2e3, 
+        delay_ns=2e3,       # fixed TiSapph pulse duration (ns)
+        min_sweep_ns=0,
+        max_sweep_ns=5e3,       # zoom into the sub-µs decay first
+        num_steps=50,
+        num_reps=5000,
         num_runs=10,
         log_spaced=False,         # try True for ns -> µs range
-        optimize_between_runs=True,
+        optimize_between_runs=False,
     )
 
 def do_optimize_spin_readout(
@@ -1409,7 +2033,7 @@ def piezo_pest():
 
 
 def get_sample_name() -> str:
-    sample = "DenseNV" #"Wu"  # lovelace
+    sample ="DenseNV"# "DenseNV" #"Wu"  # lovelace
     return sample
 
 
@@ -1467,29 +2091,29 @@ def do_tisapph_constant_wavelength(wavelength_nm=780.0):
         # No hard reset here unless you really want it
         pass
 
-def do_find_apd_gate_overlap(nv_sig):
-    """Sweep APD gate delay; find where counts match nv_sig.expected_counts."""
-    TOLERANCE = 0.10       # +/- band around expected_counts
-    ALLOW_OVERLAP = True  # True to probe negative delays (APD inside laser pulse)
+# def do_find_apd_gate_overlap(nv_sig):
+#     """Sweep APD gate delay; find where counts match nv_sig.expected_counts."""
+#     TOLERANCE = 0.10       # +/- band around expected_counts
+#     ALLOW_OVERLAP = True  # True to probe negative delays (APD inside laser pulse)
 
-    # Stay just inside the pre-laser dark region: gate_delay < -(laser_on + gate_width)
-    # is entirely before the laser turns on and contributes no signal.
-    delay_min_ns = -(LASER_ON_NS + 100) if ALLOW_OVERLAP else 0
-    num_steps = 45 if ALLOW_OVERLAP else 21
+#     # Stay just inside the pre-laser dark region: gate_delay < -(laser_on + gate_width)
+#     # is entirely before the laser turns on and contributes no signal.
+#     delay_min_ns = -(LASER_ON_NS + 100) if ALLOW_OVERLAP else 0
+#     num_steps = 45 if ALLOW_OVERLAP else 21
 
-    find_apd_gate_overlap.main(
-        nv_sig,
-        num_reps=int(2e5),
-        num_runs=3,
-        delay_min_ns=delay_min_ns,
-        delay_max_ns=500,
-        num_steps=num_steps,
-        laser_on_ns=LASER_ON_NS,
-        gate_width_ns=300,
-        laser_vkey=VirtualLaserKey.SPIN_READOUT,
-        tolerance=TOLERANCE,
-        allow_overlap=ALLOW_OVERLAP,
-    )
+#     find_apd_gate_overlap.main(
+#         nv_sig,
+#         num_reps=int(2e5),
+#         num_runs=3,
+#         delay_min_ns=delay_min_ns,
+#         delay_max_ns=500,
+#         num_steps=num_steps,
+#         laser_on_ns=LASER_ON_NS,
+#         gate_width_ns=300,
+#         laser_vkey=VirtualLaserKey.SPIN_READOUT,
+#         tolerance=TOLERANCE,
+#         allow_overlap=ALLOW_OVERLAP,
+#     )
 
 
 if __name__ == "__main__":
@@ -1525,11 +2149,12 @@ if __name__ == "__main__":
     # current step rate: 30.0V XY
     # current step rate: 40.0V Z (atto)
     sample_xy = [0, 0]  # piezo XY voltage input (1.0=1V) (coordinates)
-    # coord_z = 4.65 
-    coord_z = 5.8#5.335# the layer of the measured NV# 5.2683+1.5 # 5.16+1.25#6.0151 #4.5291+1.25 #4.8925+1.25  # atto=rel (set to 0 between measurements) PI=absolute, start at 4.00V for lovelace, minimum step size = 0.005
+    # coord_z = 5.9856
+    coord_z = 6.1 #3.3#.0 #5.0#6.6 #5.335# the layer of the measured NV# 5.2683+1.5 # 5.16+1.25#6.0151 #4.5291+1.25 #4.8925+1.25  # atto=rel (set to 0 between measurements) PI=absolute, start at 4.00V for lovelace, minimum step size = 0.005
     # coord_z = 5.3232  #a New peak after realigning the coleection path
-    # pixel_xy = [-0.001, 0.007] #NV measured  
-    pixel_xy = [0.0, 0.0] #NV measured deeper
+    # pixel_xy = [0.014,0.019]  
+    pixel_xy = [0.00, 0.00] #NV1 Deep layer
+
     #BACKGROUND CORDINATE[-0.005, -0.023] 
     #BACKGROUND CORDINATE[0.005, 0.012] deeper layer
     # return
@@ -1545,13 +2170,13 @@ if __name__ == "__main__":
         # expected_counts=13,
         pulse_durations={
             VirtualLaserKey.IMAGING: int(10e6),  # readout is in ns (5e6 = 5ms)
-            VirtualLaserKey.SPIN_READOUT: int(10e6), #Pulsed: int(610) #CW=int(10e6),10ms # readout is in ns (5e6 = 5ms)
-            VirtualLaserKey.SPIN_POL: 2000,
+            VirtualLaserKey.SPIN_READOUT: int(2000), #Pulsed: int(610) #CW=int(10e6),10ms # readout is in ns (5e6 = 5ms)
+            VirtualLaserKey.SPIN_POL: 1000000,
             VirtualLaserKey.SINGLET_DRIVE: 1e6,  # placeholder
         },
     )
     nv_sig.expected_counts = None
-    # nv_sig.expected_counts = 340 #NV1 5mW
+    # nv_sig.expected_counts = 120 
     # nv_sig.expected_counts = 385 #8mW
 
     # cxn = labrad.connect()
@@ -1575,13 +2200,13 @@ if __name__ == "__main__":
 
         # region Pulse Gen
         # do_pulse_gen_constant()
-        # do_pulse_gen_constant(digital_channels=(2,))
         # do_pulse_gen_constant(digital_channels=(3,))
+        # do_pulse_gen_constant(digital_channels=(5,))
         # do_tisapph_constant_wavelength(wavelength_nm=780.0)
         # do_pulse_gen_square_wave(10000, digital_channels=(3,))
         # do_constant_ac()
         # do_pulse_gen_constant(digital_channels=(4,), analog0=None, analog1=None)
-        do_pulse_gen_constant(digital_channels=(5,))
+        # do_pulse_gen_constant(digital_channels=(5,))
 
 
         # # # Manually set Z reference to current position
@@ -1616,7 +2241,8 @@ if __name__ == "__main__":
         # end region Image sample
         #
         # region Optimize
-        # do_optimize_z_PI(nv_sig, voltage_start=5.5, voltage_end= 6.5, step_size=0.005) #must be between 1-9V
+        # do_optimize_z_PI(nv_sig, voltage_start=1.0, voltage_end=6.5, step_size=0.020) #must be between 1-9V
+        # do_optimize_z_PI_pd(nv_sig, voltage_start=2.5, voltage_end= 5.5, step_size=0.02)   
         # do_optimize_z_atto(nv_sig) # z position optimize atto
         # do_optimize_xy(nv_sig, num_steps=8, scan_range=0.008) #xy galvo optimize but it works :)
         # do_optimize_xy_loop(nv_sig, num_iterations=3, num_steps=16, scan_range=0.008)
@@ -1634,6 +2260,7 @@ if __name__ == "__main__":
         #Optimize seq. parameters 
         # do_optimize_green_power(nv_sig)
         # do_optimize_green_readout_time(nv_sig)
+        # do_optimize_tisapph_power(nv_sig)
         # do_find_apd_gate_overlap(nv_sig)
         # endregion Optimize
 
@@ -1642,17 +2269,12 @@ if __name__ == "__main__":
         # do_stationary_count_Tisapph(nv_sig, disable_opt=True)
         # do_stationary_count(nv_sig, disable_opt=True, nv_minus_initialization=True)
         # do_stationary_count(nv_sig, disable_opt=True, nv_zero_initialization=True)
-        # endregion Stationary count
-        # do_tisapph_duration_scan(nv_sig)
-        # region Resonance, Pulse Seq., Singlet
-        # do_tisapph_singlet_scan(nv_sig)
-        # do_t1(nv_sig)
-        # do_tisapph_singlet_scan_loop(nv_sig)
-        # probe_ns = [2e3, 5e3, 10e3, 20e3, 50e3, 100e3]
-        # for probe in probe_ns:
-            # do_tisapph_singlet_scan(nv_sig, probe_ns=probe)
+        # do_stationary_count_pd(nv_sig)
+        # endregion Stationary 
         # do_resonance(nv_sig)
-        # do_rabi(nv_sig)
+        do_rabi(nv_sig)
+        # do_rabi_pd(nv_sig)
+        # do_SNR_pd(nv_sig)
         # do_drift_loop_monitor(nv_sig, total_duration_s=8 * 3600)
         # do_rabi(nv_sig)
         # try:
@@ -1683,8 +2305,19 @@ if __name__ == "__main__":
         # do_pulsed_resonance_state(nv_sig, States.HIGH)
         
         #TiSapph Scans
+        # do_tisapph_pol_readout_scan(nv_sig, num_reps=int(8000),num_runs=35, pol_durations_ns=np.geomspace(1,2000000,12),readout_durations_ns=[150,250,583,867,1150,1433,1717,2000])
+        # do_tisapph_pol_readout_scan(nv_sig, num_reps=int(8000),num_runs=25, pol_durations_ns=np.geomspace(1,2000000,12),readout_durations_ns=[583,867,1150,1433,1717,2000])        
+        # do_tisapph_counts_power(nv_sig, wavelength_nm=np.arange(696.0,697.0,0.02), target_powers_w=np.linspace(0.05e-3, 1.2e-3,13), count_time_s=5, aom_warmup_s=60)
+        # do_tisapph_PLE(nv_sig, wavelengths_nm=[715,720,730], num_reps=1000, num_runs=10, target_power_w=5e-3)
         # do_tisapph_singlet_scan_loop(nv_sig, wavelength_start_nm=852, wavelength_stop_nm=882, step_nm=10)
         # do_tisapph_singlet_scan(nv_sig)
+        # do_tisapph_duration_scan_singlet_pd(nv_sig, wavelength_nm=720.0, probe_list_ns=np.geomspace(1, 1e6, num=31),num_reps=25000, num_cycles=20)
+        # do_tisapph_singlet_scan_pd_powerlock(nv_sig,wavelength_start_nm=720.0,wavelength_stop_nm=760.0,num_steps=5,probe_ns=1e5,target_power_w=10e-3)
+        # do_tisapph_singlet_scan_pd(nv_sig, wavelength_start_nm=720.0, wavelength_stop_nm=780.0, num_steps=20)
+        # do_tisapph_singlet_scan_pd(nv_sig, wavelength_start_nm=862.0, wavelength_stop_nm=862.0, num_steps=1)
+        # do_check_gate_timing_pd(nv_sig, uwave_ind=0, num_reps=50000) 
+        
+        
         # do_tisapph_readout_delay(nv_sig)
         # do_test_simple_spin_contrast(nv_sig)
 

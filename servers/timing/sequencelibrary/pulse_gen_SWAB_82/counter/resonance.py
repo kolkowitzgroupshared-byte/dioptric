@@ -1,4 +1,4 @@
-#region Pulsed
+# #region Pulsed
 # # -*- coding: utf-8 -*-
 # """
 # Single resonance sequence.
@@ -55,6 +55,7 @@
 
 #     do_sample_clock = pulser_wiring["do_sample_clock"]
 #     do_apd_gate = pulser_wiring["do_apd_gate"]
+#     do_tisapph_aom = pulser_wiring["do_laser_TISAPPH_dm"]
 
 #     # MW source from virtual sig gen
 #     vsg = tb.get_virtual_sig_gen_dict(uwave_ind)
@@ -93,7 +94,7 @@
 
 #     # APD gate: both readouts open
 #     apd_train = [
-#         (front_buffer - uwave_delay, LOW),
+#         (front_buffer, LOW),
 #         (pol_ns, LOW),
 #         (transient, LOW),
 #         (uwave_ns, LOW),
@@ -106,7 +107,7 @@
 #         (uwave_ns, LOW),
 #         (transient, LOW),
 #         (readout_ns, HIGH),
-#         (meas_buffer + uwave_delay, LOW),  # sig
+#         (meas_buffer, LOW),  # sig
 #     ]
 #     seq.setDigital(do_apd_gate, apd_train)
 
@@ -129,27 +130,46 @@
 #     ]
 #     seq.setDigital(do_sig_gen_gate, mw_train)
 
-#     # Laser train: on continuously during both measurements   
-#     laser_train = [
-#     (front_buffer - uwave_delay, LOW),
-#     (pol_ns, HIGH),
-#     (transient, LOW), 
-#     (uwave_ns, LOW),
-#     (transient, LOW),
-#     (readout_ns, HIGH),
-#     (meas_buffer, LOW),  
-#     # ref
-#     (pol_ns, HIGH),
-#     (transient, LOW),
-#     (uwave_ns, LOW),
-#     (transient, LOW),
-#     (readout_ns, HIGH),
-#     (meas_buffer + uwave_delay, LOW),  # sig
+#     # # Laser train: on continuously during both measurements   
+#     # laser_train = [
+#     #     (front_buffer - laser_delay, LOW),
+#     #     (pol_ns, HIGH),
+#     #     (transient, LOW), 
+#     #     (uwave_ns, LOW),
+#     #     (transient, LOW),
+#     #     (readout_ns, HIGH),
+#     #     (meas_buffer, LOW),  
+#     #     # ref
+#     #     (pol_ns, HIGH),
+#     #     (transient, LOW),
+#     #     (uwave_ns, LOW),
+#     #     (transient, LOW),
+#     #     (readout_ns, HIGH),
+#     #     (meas_buffer + laser_delay, LOW),  # sig
+#     # ]
+
+#     # tb.process_laser_seq(seq, readout_vkey, laser_train)
+
+#     # Ti:Sapph AOM on D3: same pol/readout pattern, triggered early by its own delay
+#     tisapph_train = [
+#        (front_buffer - laser_delay, LOW),
+#        (pol_ns, HIGH),
+#        (transient, LOW), 
+#        (uwave_ns, LOW),
+#        (transient, LOW),
+#        (readout_ns, HIGH),
+#        (meas_buffer, LOW),  
+#        # ref
+#        (pol_ns, HIGH),
+#        (transient, LOW),
+#        (uwave_ns, LOW),
+#        (transient, LOW),
+#        (readout_ns, HIGH),
+#        (meas_buffer + laser_delay, LOW),  # sig
 #     ]
+#     seq.setDigital(do_tisapph_aom, tisapph_train)
 
-#     tb.process_laser_seq(seq, readout_vkey, laser_train)
-
-#     # tb.process_laser_seq(seq, VirtualLaserKey.SPIN_READOUT, laser_train)
+    
 #     final = OutputState([], 0.0, 0.0)
 #     return seq, final, [int(period)]
 
@@ -159,10 +179,17 @@
 
 #     cfg = common.get_config_dict()
 #     # args = [5000,300, 0, "IMAGING", None]
-#     args = [2e3, 440, 0, None,VirtualLaserKey.SPIN_READOUT, None]
+#     # args = [2e3, 440, 0, None,VirtualLaserKey.SPIN_READOUT, None]
+#     args = [2e3, 1000, 0, None,VirtualLaserKey.SPIN_READOUT, None]
 #     seq, final, ret = get_seq(None, cfg, args)
 #     print("Period (ns):", ret[0])
 #     seq.plot()
+
+
+
+
+
+
 
 
 #region CW
@@ -222,6 +249,7 @@ def get_seq(pulse_streamer, config, args):
 
     do_sample_clock = pulser_wiring["do_sample_clock"]
     do_apd_gate = pulser_wiring["do_apd_gate"]
+    do_tisapph_aom = pulser_wiring["do_laser_TISAPPH_dm"]
 
     # MW source from virtual sig gen
     vsg = tb.get_virtual_sig_gen_dict(uwave_ind)
@@ -290,6 +318,7 @@ def get_seq(pulse_streamer, config, args):
     seq.setDigital(do_sig_gen_gate, mw_train)
 
     # Laser train: on continuously during both measurements
+    # laser_train = [(int(period), HIGH)]
     laser_train = [(int(period), HIGH)]
    
     # laser_train = [(front_buffer - uwave_delay, LOW), 
@@ -310,6 +339,13 @@ def get_seq(pulse_streamer, config, args):
 
     tb.process_laser_seq(seq, readout_vkey, laser_train)
 
+    # ## Ti sapph laser  train
+    # tisapph_train = [(int(period), HIGH)]
+    # seq.setDigital(do_tisapph_aom, tisapph_train)       
+
+
+
+
     final = OutputState([], 0.0, 0.0)
     return seq, final, [int(period)]
 
@@ -323,6 +359,14 @@ if __name__ == "__main__":
     seq, final, ret = get_seq(None, cfg, args)
     print("Period (ns):", ret[0])
     seq.plot()
+
+
+
+
+
+
+
+
 
 
 # # -*- coding: utf-8 -*-

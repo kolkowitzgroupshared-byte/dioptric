@@ -19,6 +19,7 @@ number = int | float
 ### NOTE: 
 class VirtualLaserKey(StrEnum):
     IMAGING = "imaging"
+    IMAGING_TWO = "imaging_two"
     RED_IMAGING = "red_imaging"
     ION = "ion"
     SCC = "scc"

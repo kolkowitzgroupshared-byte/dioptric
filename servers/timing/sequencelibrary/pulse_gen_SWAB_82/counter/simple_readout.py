@@ -180,6 +180,7 @@ def get_seq(pulse_streamer, config, args):
     pulse_gen_wiring = config["Wiring"]["PulseGen"]
     do_daq_clock = pulse_gen_wiring["do_sample_clock"]
     do_daq_gate = pulse_gen_wiring["do_apd_gate"]
+    do_tisapph_aom = pulse_gen_wiring["do_laser_TISAPPH_dm"]
 
     # Cast to 64-bit ints
     delay = np.int64(delay)
@@ -202,6 +203,7 @@ def get_seq(pulse_streamer, config, args):
     # Laser train: on continuously during both measurements
     laser_train = [(int(period), HIGH)]
     tb.process_laser_seq(seq, readout_vkey, laser_train)
+
 
     final = OutputState([], 0.0, 0.0)
     return seq, final, [period]

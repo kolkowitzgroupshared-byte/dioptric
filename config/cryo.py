@@ -72,6 +72,7 @@ config |= {
         "pulse_gen_SWAB_82_ip_1": "192.168.0.111",
         "pulse_gen_SWAB_82_ip_2": "192.168.0.160",
         "rotation_stage_THOR_ell18k_com": "COM8",
+        "triggered_KEIT_daq6510_visa": "TCPIP::192.168.0.126::inst0::INSTR",
         "sig_gen_BERK_bnc835_visa": "TCPIP::128.104.ramp_to_zero_duration.114::inst0::INSTR",
         "sig_gen_STAN_sg394_visa": "TCPIP::192.168.0.120::inst0::INSTR",
         "sig_gen_STAN_sg394_2_visa": "TCPIP::192.168.0.121::inst0::INSTR",
@@ -88,9 +89,12 @@ config |= {
         "power_supply_RNS_ngc103_visa": "TCPIP::192.168.0.130::INSTR",
         "pos_xyz_ATTO_piezos_ip": "192.168.0.199",
         "filter_slider_THOR_ell9k_com": "COM5",
-        "multimeter_KEIT_daq6510_visa": "TCPIP::192.168.0.122::inst0::INSTR",
+        # "multimeter_KEIT_daq6510_visa": "TCPIP::192.168.0.122::inst0::INSTR",
+        "triggered_KEIT_daq6510_visa": "TCPIP::192.168.0.131::inst0::INSTR",
         "laser_COBO_520_com": "COM4",
-
+        "motor_THOR_kdc101_serial":"27274265",
+        "scope_RIGO_ds1054z_visa": "TCPIP::192.168.0.152::INSTR",
+        "power_meter_THOR_pm100d_cryo_serial":"P0034612",
     },
     ###
     "Microwaves": {
@@ -106,9 +110,9 @@ config |= {
             0: {
                 "physical_name": "sig_gen_STAN_sg394_3",
                 "uwave_power": 7, #dbm
-                "frequency": 2.8323,#2.5316,#2.8214, #GHz
-                "rabi_period":153.4, #192.7, #ns
-                "pi_pulse":76.7, #96.4, #ns
+                "frequency": 2.9095,#2.5316,#2.8214, #GHz
+                "rabi_period":285.9, #323.2, #192.7, #ns
+                "pi_pulse":142.9, #161.6, #96.4, #ns
                 "pi_on_2_pulse": 54, #Half of pi pulse, for use in Ramsey and SE
             },
             # sig gen 1 is iq molulated
@@ -132,7 +136,7 @@ config |= {
             },
             tisapph_laser: {
                 # "delay": 0,
-                "delay": 1100, 
+                "delay": 1090, 
                 "mod_mode": ModMode.DIGITAL,
                 "positioner": CoordsKey.PIXEL,
             },
@@ -140,17 +144,22 @@ config |= {
         "VirtualLasers": {
             # LaserKey.IMAGING: {"physical_name": green_laser, "duration": 50e6},
             VirtualLaserKey.IMAGING: {
-                # "physical_name": green_laser,
-                "physical_name": green_laser,  # this is the laser that appears on the imaging APD scan
+                "physical_name": tisapph_laser,
+                # "physical_name": green_laser,  # this is the laser that appears on the imaging APD scan
                 "duration": 10e6,  # this duration appears on the imaging APD scan
             },
+             VirtualLaserKey.IMAGING_TWO: {
+                "physical_name": green_laser,
+                "duration": 10e6,  # this duration appears on the imaging APD scan
+                        },
             VirtualLaserKey.SINGLET_DRIVE: {
                 "physical_name": tisapph_laser,
                 "duration": 10e6,  # this is a placeholder
             },
 
             VirtualLaserKey.SPIN_READOUT: {
-                "physical_name": green_laser,
+                # "physical_name": green_laser,
+                "physical_name": tisapph_laser,
                 "duration": 610,
             },
             # LaserKey.CHARGE_POL: {"physical_name": green_laser, "duration": 10e3},
@@ -160,7 +169,8 @@ config |= {
             },
             # LaserKey.CHARGE_POL: {"physical_name": green_laser, "duration": 60},
             VirtualLaserKey.SPIN_POL: {
-                "physical_name": green_laser,
+                # "physical_name": green_laser,
+                "physical_name": tisapph_laser,
                 "duration": 2e3,
             },
             VirtualLaserKey.SHELVING: {

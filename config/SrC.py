@@ -83,12 +83,12 @@ config |= {
             "port": 9510,
             "cluster_name": "kolkowitz_nv_lab",
         },
-        "tisapph_M2_solstis_ip": "192.168.0.195",
+        # "tisapph_M2_solstis_ip": "192.168.0.195",
         "power_supply_RNS_ngc103_visa": "TCPIP::192.168.0.130::INSTR",
         "pos_xyz_ATTO_piezos_ip": "192.168.0.199",
         "filter_slider_THOR_ell9k_com": "COM5",
         "multimeter_KEIT_daq6510_visa": "TCPIP::192.168.0.122::inst0::INSTR",
-        "laser_COBO_520_com": "COM4",
+        # "laser_COBO_520_com": "COM4",
     },
     ###
     "Microwaves": {

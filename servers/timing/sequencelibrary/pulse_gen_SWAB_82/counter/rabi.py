@@ -53,6 +53,7 @@ def get_seq(pulse_streamer, config, args):
     pulser_wiring = config["Wiring"]["PulseGen"]
     do_sample_clock = pulser_wiring["do_sample_clock"]
     do_apd_gate = pulser_wiring["do_apd_gate"]
+    do_tisapph_aom = pulser_wiring["do_laser_TISAPPH_dm"]
 
     # Microwave channel
     vsg = tb.get_virtual_sig_gen_dict(uwave_ind)
@@ -99,7 +100,7 @@ def get_seq(pulse_streamer, config, args):
     # APD gate — ALL channels use same starting delay (resonance.py style)
     # ------------------------------------------------------------------
     apd_train = [
-        (int(front_buffer - uwave_delay), LOW),
+        (int(front_buffer), LOW),
 
         # Reference experiment
         (int(polarization_ns), LOW),
@@ -115,7 +116,7 @@ def get_seq(pulse_streamer, config, args):
         (int(tau_ns), LOW),
         (int(transient), LOW),
         (int(readout_ns), HIGH),
-        (int(meas_buffer + uwave_delay), LOW),
+        (int(meas_buffer), LOW),
     ]
     seq.setDigital(do_apd_gate, apd_train)
 
@@ -146,8 +147,32 @@ def get_seq(pulse_streamer, config, args):
     # ------------------------------------------------------------------
     # Laser train — same alignment as APD and MW
     # ------------------------------------------------------------------
-    laser_train = [
-        (int(front_buffer - uwave_delay), LOW),
+    # laser_train = [
+    #     (int(front_buffer - laser_delay), LOW),
+
+    #     # Reference experiment
+    #     (int(polarization_ns), HIGH),
+    #     (int(transient), LOW),
+    #     (int(tau_ns), LOW),
+    #     (int(transient), LOW),
+    #     (int(readout_ns), HIGH),
+    #     (int(meas_buffer), LOW),
+
+    #     # Signal experiment
+    #     (int(polarization_ns), HIGH),
+    #     (int(transient), LOW),
+    #     (int(tau_ns), LOW),
+    #     (int(transient), LOW),
+    #     (int(readout_ns), HIGH),
+    #     (int(meas_buffer + laser_delay), LOW),
+    # ]
+
+    # tb.process_laser_seq(seq, readout_vkey, laser_train)
+
+
+    # Ti:Sapph AOM on D3: same pol/readout pattern, triggered early by its own delay
+    tisapph_train = [
+        (int(front_buffer - laser_delay), LOW),
 
         # Reference experiment
         (int(polarization_ns), HIGH),
@@ -163,10 +188,9 @@ def get_seq(pulse_streamer, config, args):
         (int(tau_ns), LOW),
         (int(transient), LOW),
         (int(readout_ns), HIGH),
-        (int(meas_buffer + uwave_delay), LOW),
+        (int(meas_buffer + laser_delay), LOW),
     ]
-
-    tb.process_laser_seq(seq, readout_vkey, laser_train)
+    seq.setDigital(do_tisapph_aom, tisapph_train)
 
     final = OutputState([], 0.0, 0.0)
     return seq, final, [int(period)]
@@ -176,7 +200,7 @@ if __name__ == "__main__":
     from utils import common
 
     cfg = common.get_config_dict()
-    args = [200, 2000, 440, 0, "SPIN_POL", "SPIN_READOUT", None]
+    args = [200, 2000, 1000, 0, "SPIN_POL", "SPIN_READOUT", None]
     seq, final, ret = get_seq(None, cfg, args)
     print("Period (ns):", ret[0])
     seq.plot()
