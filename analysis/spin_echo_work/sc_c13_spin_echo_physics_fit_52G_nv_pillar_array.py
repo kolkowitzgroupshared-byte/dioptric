@@ -87,7 +87,7 @@ ALLOWED_ORIENTATIONS = (
     (-1, 1, 1),
 )
 
-SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 
 ALL_ATTEMPTS_PATH = None
 CHECKPOINT_PATH = None

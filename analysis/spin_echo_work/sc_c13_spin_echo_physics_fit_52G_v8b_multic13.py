@@ -56,7 +56,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 from scipy.optimize import least_squares
 from threadpoolctl import threadpool_limits
 
-SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 UNC_SEARCH_ROOT = Path(r"\\192.168.0.197\G\nvdata\pc_NVOffice\branch_master\spin_echo")
 RESULT_TAG = "spin_echo_old_protocol_ranked_52G"
 ALL_ATTEMPTS_PATH = None

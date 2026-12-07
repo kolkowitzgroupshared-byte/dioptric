@@ -25,9 +25,9 @@ if str(REPO_ROOT) not in sys.path:
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_spin_echo_v14_beta2_taper0_rerank as v14
 
-V24=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v24_targeted_heavy_52G\2026_09")
-V27=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v27_scale_profile_52G\2026_09")
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v28_nonlinear_eSEEM_52G\2026_09")
+V24=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v24_targeted_heavy_52G\2026_09")
+V27=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v27_scale_profile_52G\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v28_nonlinear_eSEEM_52G\2026_09")
 FIXED={5:2.0,6:0.0}
 def parse_orientation(x):
     if isinstance(x,(tuple,list,np.ndarray)):

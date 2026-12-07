@@ -6,7 +6,7 @@ REPO=Path(r"C:\Users\saroj\Github\dioptric")
 sys.path.insert(0,str(REPO))
 import analysis.sc_resonance_analysis_optimized as ra
 from utils import widefield
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v38_empirical_resonance_bfield\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v38_empirical_resonance_bfield\2026_09")
 OUT.mkdir(parents=True,exist_ok=True)
 DATA=[
 ("49G","2025_11_01-07_35_08-johnson-nv0_2025_10_21",[2.7666,2.7851,2.8222,2.8406]),

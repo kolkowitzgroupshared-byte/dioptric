@@ -29,7 +29,7 @@ import sc_c13_spin_echo_v26_residual_error_diagnostics_52G as v26
 import sc_c13_spin_echo_v27_residual_driven_add_site_52G as v27
 import sc_c13_spin_echo_v28_parsimony_rerank_52G as v28
 
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v29_replication_validation_52G\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v29_replication_validation_52G\2026_09")
 def seed_variants(theta):
     th=np.asarray(theta,float)
     out=[th.copy()]

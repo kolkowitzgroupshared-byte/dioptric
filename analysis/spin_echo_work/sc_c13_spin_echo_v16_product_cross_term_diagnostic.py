@@ -23,7 +23,7 @@ import sc_c13_spin_echo_v15_free_site_amplitude_diagnostic as v15
 
 TARGET_NVS = (171, 37, 168, 85)
 DEFAULT_OUT = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo"
     r"\spin_echo_v16_product_cross_term_diagnostic\2026_09"
 )
 SCALE_BOUNDS = (0.0, 8.0)

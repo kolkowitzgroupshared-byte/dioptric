@@ -21,11 +21,11 @@ import pandas as pd
 import sc_c13_c13_spin_echo_v22_full_physical_rerank as v22
 
 BASE=Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v22_full_physical_rerank\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v22_full_physical_rerank\2026_09"
     r"\52G\smax30_tol12_pool8_sub1_topO2_topG4_cap40"
 )
 DEFAULT_OUT=Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v24_targeted_heavy_52G\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v24_targeted_heavy_52G\2026_09"
 )
 SERIOUS_FLAGS={
     "high_redchi2",

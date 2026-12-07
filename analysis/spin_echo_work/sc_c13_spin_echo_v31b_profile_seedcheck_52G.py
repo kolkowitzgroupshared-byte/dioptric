@@ -7,8 +7,8 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_spin_echo_v31_scale_profile_52G as v31
-R30=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v30_consolidated_state_52G\2026_09")
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v31b_profile_seedcheck_52G\2026_09")
+R30=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v30_consolidated_state_52G\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v31b_profile_seedcheck_52G\2026_09")
 IDS=[12,37,78]
 def main():
     OUT.mkdir(parents=True,exist_ok=True)

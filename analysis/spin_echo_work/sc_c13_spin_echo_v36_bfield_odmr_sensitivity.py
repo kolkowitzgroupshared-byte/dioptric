@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"analysis"/"b_field_and_coils_calcaultions"))
 from sc_b_field_calculations import solve_B_from_odmr_order_invariant, nv_axes
 
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v36_bfield_uncertainty\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v36_bfield_uncertainty\2026_09")
 OUT.mkdir(parents=True,exist_ok=True)
 D=2.8785; GAM=2.8025
 FIELDS={

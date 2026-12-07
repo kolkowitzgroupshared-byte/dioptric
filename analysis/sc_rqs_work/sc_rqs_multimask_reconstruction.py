@@ -908,9 +908,13 @@ def main():
             f"multimask-{group_label}-reg_{reg_label}"
             f"_sign_{SIGN:+d}-{uuid4().hex[:8]}"
         )
-        output = resolve_nas_path(
-            dm.get_file_path(__file__, dm.get_time_stamp(), name)
-        )
+        stamp = dm.get_time_stamp()
+        output = dm.get_analysis_output_folder(
+            files, "01_standard_reconstruction",
+            dataset_id=groups[0] if len(groups) == 1 else None,
+            parameters={"regularization": REGULARIZATION, "sign": SIGN,
+                        "frequency_grid_hz": f_hz.tolist(), "min_reference": MIN_REFERENCE},
+        ) / f"{stamp}-{name}.txt"
 
     # Generate figures
     plot(

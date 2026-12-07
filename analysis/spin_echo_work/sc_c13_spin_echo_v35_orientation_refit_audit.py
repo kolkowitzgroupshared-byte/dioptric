@@ -10,9 +10,9 @@ for q in (HERE,ROOT):
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_c13_spin_echo_v32_joint_multifield_johnson as v32
 
-V32=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v32_joint_multifield_johnson\2026_09\N2_pool30_freq6_beam10_cap120_reduced_smax30p0")
-V33=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo_v33_targeted_n3_multifield_johnson\2026_09\strong_db10p0_parents5_pdb20p0_cap150_reduced_smax30p0")
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v35_orientation_field_audit\2026_09")
+V32=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v32_joint_multifield_johnson\2026_09\N2_pool30_freq6_beam10_cap120_reduced_smax30p0")
+V33=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo_v33_targeted_n3_multifield_johnson\2026_09\strong_db10p0_parents5_pdb20p0_cap150_reduced_smax30p0")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v35_orientation_field_audit\2026_09")
 OUT.mkdir(parents=True,exist_ok=True)
 class Args:
     background="reduced"; scale_max=30.0; robust_max_nfev=1000; final_max_nfev=1800

@@ -21,11 +21,11 @@ import sc_c13_spin_echo_v26_residual_error_diagnostics_52G as v26
 import sc_c13_spin_echo_v27_residual_driven_add_site_52G as v27
 import sc_c13_spin_echo_v28_parsimony_rerank_52G as v28
 
-ROOT22=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v22_full_physical_rerank\2026_09\52G\smax30_tol12_pool8_sub1_topO2_topG4_cap40")
+ROOT22=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v22_full_physical_rerank\2026_09\52G\smax30_tol12_pool8_sub1_topO2_topG4_cap40")
 ROOT24=v26.ROOT24
 ROOT25=v26.ROOT25
-ROOT29=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v29_replication_validation_52G\2026_09")
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v30_consolidated_state_52G\2026_09")
+ROOT29=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v29_replication_validation_52G\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v30_consolidated_state_52G\2026_09")
 def load_pre_v27():
     w22=pd.read_csv(ROOT22/"v22_winners.csv").set_index("nv_index")
     q22=pd.read_csv(ROOT22/"v22_qc_summary.csv").set_index("nv_index")

@@ -42,12 +42,12 @@ import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_spin_echo_v14_beta2_taper0_rerank as v14
 
 DEFAULT_ROOT=Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v22_full_physical_rerank\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v22_full_physical_rerank\2026_09"
 )
 
 def find_v14_file(field):
     root=Path(
-        r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
+        r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
     )
     fs=[p for p in root.glob(f"*{field}*v14_beta2_taper0_candidate_fits.csv.gz")
         if "smoke" not in str(p).lower()]

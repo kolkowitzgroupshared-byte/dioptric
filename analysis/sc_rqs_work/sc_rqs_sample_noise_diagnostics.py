@@ -14,7 +14,7 @@ from analysis.sc_rqs_work.sc_rqs_multimask_reconstruction import matrix
 ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master")
 SOURCES=[("original","rqs_multimask_correlation","8f37c947671b"),("v1","rqs_optimized_correlation","48542030f9d4"),("two_pi_120","rqs_optimized_correlation","222c140b3b8a")]
 from datetime import datetime
-OUT=ROOT/"sc_rqs_sample_noise_diagnostics"/"2026_12"/datetime.now().strftime("%Y_%m_%d-%H_%M_%S")
+OUT=ROOT.parent / "branch_sc_analysis" / "rqs_multimask_correlation" / "sc_rqs_sample_noise_diagnostics"/"2026_12"/datetime.now().strftime("%Y_%m_%d-%H_%M_%S")
 OUT.mkdir(parents=True,exist_ok=False)
 rng=np.random.default_rng(20261204)
 def rms(x,axis=None):return np.sqrt(np.mean(x*x,axis=axis))

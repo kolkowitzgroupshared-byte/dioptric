@@ -21,7 +21,7 @@ N_MC = 30000
 RNG = np.random.default_rng(39001)
 AXES = np.array([[1,1,1],[-1,1,1],[1,-1,1],[1,1,-1]], float) / np.sqrt(3)
 
-OUT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo"
+OUT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo"
            r"\c13_spin_echo_v39_target_guided_bfield_uncertainty\2026_09")
 OUT.mkdir(parents=True, exist_ok=True)
 FIELDS = {

@@ -28,17 +28,17 @@ from scipy.optimize import least_squares, lsq_linear
 
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 V14_FILE = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
 ) / (
     "2026_09_21-21_09_41-spin_echo_old_protocol_ranked_52G_v6_physamp_snr0p5_"
     "tol12p0kHz_smax3p0_topS15_perF3_oriassigned_maxC3_v14_beta2_taper0_candidate_fits.csv.gz"
 )
 CATALOG = Path(r"analysis\spin_echo_work\essem_freq_kappa_catalog_22A_52G.json")
 V15_SITE = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v15_free_site_amplitude_diagnostic\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v15_free_site_amplitude_diagnostic\2026_09"
 ) / "v15_52G_site_amplitudes.csv"
 DEFAULT_OUT = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v16_c13_product_diagnostic\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v16_c13_product_diagnostic\2026_09"
 )
 TARGET_NVS = (171, 37, 168, 85)
 SCALE_MAX = 6.0

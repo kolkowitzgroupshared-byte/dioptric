@@ -217,6 +217,11 @@ if __name__=="__main__":
     a=argparse.ArgumentParser();a.add_argument("files",nargs="+");a.add_argument("--output",default=None);a.add_argument("--min-reference",type=float,default=2.5);a.add_argument("--no-show",action="store_true")
     x=a.parse_args()
     from utils import data_manager as dm
-    dest=x.output or dm.get_file_path(__file__,dm.get_time_stamp(),"rqs_high_order")
+    result=extract(x.files,x.min_reference)
+    groups=sorted({b["group_id"] for b in result.get("batch_records",[])})
+    dest=x.output or dm.get_file_path(__file__,dm.get_time_stamp(),"rqs_high_order",
+        source_data=[Path(f) for f in x.files], analysis_name="higher_moments",
+        dataset_id=groups[0] if len(groups)==1 else None,
+        parameters={"min_reference":x.min_reference})
     Path(dest).parent.mkdir(parents=True,exist_ok=True)
-    plot_moment(extract(x.files,x.min_reference),dest,not x.no_show)
+    plot_moment(result,dest,not x.no_show)

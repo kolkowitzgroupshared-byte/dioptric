@@ -42,7 +42,7 @@ from threadpoolctl import threadpool_limits
 from utils import data_manager as dm
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 
-ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 OUTROOT=ROOT/r"c13_spin_echo_v32_joint_multifield_johnson\2026_09"
 V22_49=ROOT/r"c13_spin_echo_v22_full_physical_rerank\2026_09\49G\smax30_tol12_pool8_sub1_topO2_topG4_cap40"
 FIELDS=[

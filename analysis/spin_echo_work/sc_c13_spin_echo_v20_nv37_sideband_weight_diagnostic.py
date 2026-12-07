@@ -37,11 +37,11 @@ from threadpoolctl import threadpool_limits
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 
 V19_FILE = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v19_production_site_validation"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v19_production_site_validation"
     r"\2026_09\robust_smax20\v19_52G_hypothesis_fits.csv"
 )
 DEFAULT_OUT = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v20_nv37_sideband_weights\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v20_nv37_sideband_weights\2026_09"
 )
 
 NV = 37
@@ -315,7 +315,7 @@ def run(args):
 
     # Use V19 orientation from its V14 source via the production table.
     v14files=list(Path(
-        r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
+        r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
     ).glob("*52G*v14_beta2_taper0_candidate_fits.csv.gz"))
     v14=pd.read_csv(max(v14files,key=lambda p:p.stat().st_mtime))
     row=v14[(v14.rank_global_bic==1)&(v14.nv_index==NV)].iloc[0]

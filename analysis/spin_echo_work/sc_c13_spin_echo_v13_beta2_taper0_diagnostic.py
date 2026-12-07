@@ -341,7 +341,7 @@ def main():
     args=ap.parse_args()
     ym=datetime.now().strftime("%Y_%m")
     outdir=(Path(args.output_dir) if args.output_dir else
-            Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")/
+            Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")/
             "spin_echo_v13_beta2_taper0"/ym)
     outdir.mkdir(parents=True,exist_ok=True)
 

@@ -16,7 +16,7 @@ import os
 import sqlite3
 import sys
 import time
-from pathlib import PurePath, PurePosixPath
+from pathlib import Path, PurePath, PurePosixPath
 
 import utils.common as common
 
@@ -61,58 +61,40 @@ def add_to_search_index(file_path):
     return db_vals[1]
 
 
+def _is_indexable_folder(root):
+    p=Path(root)
+    try: rel=p.relative_to(nvdata_dir)
+    except ValueError:return False
+    parts=rel.parts
+    if len(parts)<4 or not parts[0].lower().startswith("pc_"):return False
+    if parts[1].lower()=="branch_sc_analysis":
+        return parts[2]!="_migration"
+    return (p/"test.txt").match(search_index_glob)
+
 def index_on_the_fly(file_stem):
-    """If a file fails to be indexed for whatever reason and we subsequently
-    unsuccesfully attempt to look it up, we'll just index it on the fly
-    """
-
-    file_name = f"{file_stem}.txt"
-    file_path = None
-    yyyy_mm = file_stem[0:7]
-
-    for root, _, files in os.walk(nvdata_dir):
-        path_root = PurePosixPath(root)
-        # Before looping through all the files make sure the folder fits
-        # the glob
-        test_path_root = path_root / "test.txt"
-        if not test_path_root.match(search_index_glob):
-            continue
-        # Make sure the folder matches when the file was created
-        if not root.endswith(yyyy_mm):
-            continue
-        if file_name in files:
-            # for f in files:
-            file_path = PurePosixPath(f"{root}/{file_name}")
-            break
-
-    if file_path is None:
-        print(f"Failed to index file {file_stem} on the fly.")
+    """Find a missing stem, including the nested analysis branch."""
+    file_name=f"{file_stem}.txt"
+    matches=[]
+    for root,dirs,files in os.walk(nvdata_dir):
+        dirs[:]=[d for d in dirs if d!="_migration"]
+        if file_name in files and _is_indexable_folder(root):
+            matches.append(Path(root)/file_name)
+    if len(matches)!=1:
+        print(f"On-the-fly lookup found {len(matches)} matches for {file_stem}.")
         return None
-    else:
-        index_path = add_to_search_index(file_path)
-        return index_path
-
+    return add_to_search_index(matches[0])
 
 def get_file_parent(file_stem):
-    """Return the file parent for a file stem in nvdata. Allows for easy retrieval of
-    the file without needing to manually input the file path."""
-    try:
-        search_index = sqlite3.connect(nvdata_dir / search_index_file_name)
-        cursor = search_index.cursor()
-        cursor.execute(
-            "SELECT * FROM search_index WHERE file_name = '{}'".format(file_stem)
-        )
-        res = cursor.fetchone()
-        parent_from_nvdata = res[1]
-    except Exception as exc:
-        print(f"Failed to find file {file_stem} in search index.")
-        print("Attempting on-the-fly indexing.")
-        index_path = index_on_the_fly(file_stem)
-        if index_path is None:
-            msg = f"File {file_stem} does not appear to exist in data folders."
-            raise RuntimeError(msg)
-        parent_from_nvdata = index_path
-    return nvdata_dir / parent_from_nvdata
+    """Resolve a stem, checking that indexed paths still exist."""
+    with sqlite3.connect(nvdata_dir/search_index_file_name,timeout=30) as db:
+        rows=db.execute("SELECT path_from_nvdata FROM search_index WHERE file_name = ?",(file_stem,)).fetchall()
+    parents=[nvdata_dir/r[0] for r in rows if (nvdata_dir/r[0]/f"{file_stem}.txt").is_file()]
+    unique=list(dict.fromkeys(parents))
+    if len(unique)==1:return unique[0]
+    if len(unique)>1:return unique[0]  # preserve legacy indexed lookup order
+    path=index_on_the_fly(file_stem)
+    if path is None:raise RuntimeError(f"File {file_stem} not uniquely found.")
+    return nvdata_dir/path
 
 
 # endregion
@@ -137,10 +119,10 @@ def gen_search_index():
         path_root = PurePath(root)
         # Before looping through all the files make sure the folder fits the glob
         test_path_root = path_root / "test.txt"
-        if not test_path_root.match(search_index_glob):
+        if not _is_indexable_folder(root):
             continue
         for f in files:
-            if f.split(".")[-1] == "txt":
+            if f.endswith(".txt") and ( "branch_sc_analysis" not in path_root.parts or len(f)>19 and f[:4].isdigit() ):
                 db_vals = process_file_path(path_root / f)
                 cursor.execute("INSERT INTO search_index VALUES (?, ?)", db_vals)
 

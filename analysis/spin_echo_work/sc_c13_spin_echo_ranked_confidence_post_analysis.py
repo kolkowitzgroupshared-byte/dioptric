@@ -59,7 +59,7 @@ fine_decay = oldfit.fine_decay
 RESULT_TAG = "spin_echo_old_protocol_ranked_52G"
 # RESULT_TAG = "spin_echo_old_protocol_ranked_49G"
 
-SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 
 ALL_ATTEMPTS_PATH = None
 CHECKPOINT_PATH = None

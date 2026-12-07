@@ -75,7 +75,7 @@ VAL_PLOTS_EVERY = 1000  # heavy plots less often than metrics
 D_LATENT = 256
 
 # Paths
-SHARDS_DIR = r"G:\nvdata\pc_slmmachine\branch_master\make_spin_echo_dataset\2025_11"
+SHARDS_DIR = r"G:\nvdata\pc_slmmachine\branch_sc_analysis\spin_echo\make_spin_echo_dataset\2025_11"
 DATA_DIR = str(Path(SHARDS_DIR) / "2025_11_04-23_21_07-dataset_spin_echo")
 HYPERFINE = r"analysis\nv_hyperfine_coupling\nv-2.txt"
 CKPT_PATH = str(

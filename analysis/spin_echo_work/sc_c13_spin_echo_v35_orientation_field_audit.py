@@ -9,7 +9,7 @@ for q in (HERE,ROOT):
     if str(q) not in sys.path: sys.path.insert(0,str(q))
 import sc_c13_c13_spin_echo_v32_joint_multifield_johnson as v32
 
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v35_orientation_field_audit\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v35_orientation_field_audit\2026_09")
 OUT.mkdir(parents=True,exist_ok=True)
 data,seeds,cats=v32.load_all()
 ref=data["49G"]["ori"]

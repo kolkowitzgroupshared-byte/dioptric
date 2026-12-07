@@ -13,8 +13,8 @@ def assess(m,p):
     return {sc["name"]:s.metrics(tensor(m,sc)[p[:,0],p[:,1]]) for sc in SC+[s.HOLD]}
 def main():
     root=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master")
-    out=root/"sc_rqs_two_pi_search"/"2026_12"/"two_pi_120us";out.mkdir(parents=True,exist_ok=True)
-    old=json.loads((root/"sc_rqs_two_pi_search"/"2026_12"/"two_pi_fixed6"/"results.json").read_text())
+    out=root.parent / "branch_sc_analysis" / "rqs_multimask_correlation" / "sc_rqs_two_pi_search"/"2026_12"/"two_pi_120us";out.mkdir(parents=True,exist_ok=True)
+    old=json.loads((root.parent / "branch_sc_analysis" / "rqs_multimask_correlation" / "sc_rqs_two_pi_search"/"2026_12"/"two_pi_fixed6"/"results.json").read_text())
     pool=prev.shortlist(comp.design_from_record(old["designs"]["original"])[0])
     # Enforce calibrated 4 ns tick gaps, >=4 ticks after corrections.
     pool=[m for m in pool if min(np.array([round(m[1][0]*1000)-46,round((m[1][1]-m[1][0])*1000)-92,6000-round(m[1][1]*1000)-46])//4-np.array([27,27,35]))>=4 and all((round(t*1000)-2)%4==0 for t in m[1])]

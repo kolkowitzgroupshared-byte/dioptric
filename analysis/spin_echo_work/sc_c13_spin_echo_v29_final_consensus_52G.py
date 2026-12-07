@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.backends.backend_pdf import PdfPages
 
-ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 V22=ROOT/r"c13_spin_echo_v22_full_physical_rerank\2026_09\52G\smax30_tol12_pool8_sub1_topO2_topG4_cap40"
 V24=ROOT/r"spin_echo_v24_targeted_heavy_52G\2026_09"
 V25=ROOT/r"spin_echo_v25_background_ablation_52G\2026_09"

@@ -480,7 +480,7 @@ def generate(args):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--output-dir',default='G:\\nvdata\\pc_NVOffice\\branch_master\\RQS_C13_simulation')
+    ap.add_argument('--output-dir',default='G:\\nvdata\\pc_NVOffice\\branch_sc_analysis\\rqs_c13\\RQS_C13_simulation')
     ap.add_argument('--n-nvs',type=int,default=119)
     ap.add_argument('--n-masks',type=int,default=64)
     ap.add_argument('--n-spins',type=int,default=10)

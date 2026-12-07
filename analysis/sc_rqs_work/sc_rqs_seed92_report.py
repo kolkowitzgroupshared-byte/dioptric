@@ -11,7 +11,7 @@ import numpy as np
 from analysis.sc_rqs_work import sc_rqs_multimask_reconstruction as rec
 from analysis.sc_rqs_work.sc_rqs_higher_moments import extract
 ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master")
-OUT=ROOT/"sc_rqs_seed92_analysis"/"2026_12"/"2026_12_05_seed92_c7e12de1a0a6"
+OUT=ROOT.parent / "branch_sc_analysis" / "rqs_multimask_correlation" / "sc_rqs_seed92_analysis"/"2026_12"/"2026_12_05_seed92_c7e12de1a0a6"
 src=next((ROOT/"rqs_multimask_correlation"/"2026_12").glob("*c7e12de1a0a6-manifest.json"))
 r=extract(src,min_reference=2.5)
 assert r["protocol"]["design_seed"]==92

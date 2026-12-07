@@ -34,7 +34,7 @@ D_GHZ = 2.8785
 GAMMA_E_MHZ_PER_G = 2.8025
 
 OUT_DIR = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo"
     r"\c13_spin_echo_v37_bfield_profile_multifield\2026_09"
 )
 

@@ -24,8 +24,8 @@ from scipy.optimize import lsq_linear
 
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 
-V14_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09")
-DEFAULT_OUT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v15_free_site_amplitude_diagnostic\2026_09")
+V14_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09")
+DEFAULT_OUT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v15_free_site_amplitude_diagnostic\2026_09")
 def find_v14_file(field):
     pattern = f"*{field}*v14_beta2_taper0_candidate_fits.csv.gz"
     files = [p for p in V14_ROOT.glob(pattern) if "smoke" not in str(p).lower()]

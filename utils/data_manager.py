@@ -36,6 +36,7 @@ from utils import _cloud_nas as cloud
 
 # fmt: on
 from utils import common, widefield
+from utils import analysis_paths
 from utils.constants import NVSig
 from utils.search_index import get_file_parent
 
@@ -92,8 +93,19 @@ def _archive_local_cache_file(file_path):
     return destination
 
 
-def get_output_folder(source_file, time_stamp=None, subfolder=None, create=False):
-    """Return the standard per-computer/branch/source/month output folder."""
+def get_output_folder(source_file, time_stamp=None, subfolder=None, create=False, *, source_data=None, analysis_name=None, dataset_id=None, version=None, parameters=None):
+    """Route acquisition unchanged; analysis uses its own branch.
+    Supply source_data for a dataset-aware, versioned output destination.
+    """
+    if source_data is not None:
+        folder = get_analysis_output_folder(
+            source_data, analysis_name or Path(source_file).stem, version,
+            dataset_id=dataset_id, parameters=parameters, create=create
+        )
+        if subfolder is not None:
+            folder=folder/subfolder
+            if create:folder.mkdir(parents=True,exist_ok=True)
+        return folder
     if time_stamp is None:
         time_stamp = get_time_stamp()
 
@@ -105,22 +117,33 @@ def get_output_folder(source_file, time_stamp=None, subfolder=None, create=False
 
     branch_root = nvdata_dir / f"pc_{pc_name}" / f"branch_{branch_name}"
 
-    # Keep the entire spin-echo analysis workspace under one parent directory.
-    # This applies automatically to existing and future callers living in
-    # analysis/spin_echo_work, while leaving every other experiment unchanged.
-    source_parts = {part.lower() for part in source_path.parts}
-    if "spin_echo_work" in source_parts:
-        branch_root = branch_root / "spin_echo"
-
-    folder_path = branch_root / source_name / date_folder
-    if subfolder is not None:
-        folder_path = folder_path / subfolder
+    if analysis_paths.is_analysis_script(source_file, common.get_repo_path()):
+        folder_path = analysis_paths.legacy_analysis_folder(
+            nvdata_dir, pc_name, source_file, date_folder, subfolder
+        )
+    else:
+        folder_path = branch_root / source_name / date_folder
+        if subfolder is not None:
+            folder_path = folder_path / subfolder
     if create:
         folder_path.mkdir(parents=True, exist_ok=True)
     return folder_path
 
 
-def get_file_path(source_file, time_stamp, name, subfolder=None):
+def get_analysis_output_folder(source_data, analysis_name, version=None, **kwargs):
+    """Dataset-aware analysis destination; does not change acquisition storage."""
+    return analysis_paths.analysis_output_folder(
+        nvdata_dir, source_data, analysis_name, version,
+        repo_root=common.get_repo_path(), **kwargs
+    )
+
+
+def resolve_analysis_path(path):
+    """Find an existing analysis at its migrated location."""
+    return analysis_paths.resolve_relocated_path(nvdata_dir,path)
+
+
+def get_file_path(source_file, time_stamp, name, subfolder=None, *, source_data=None, analysis_name=None, dataset_id=None, version=None, parameters=None):
     """Get the file path to save to. This will be in a subdirectory of nvdata
 
     Parameters
@@ -143,7 +166,10 @@ def get_file_path(source_file, time_stamp, name, subfolder=None):
     """
 
     folder_path = get_output_folder(
-        source_file, time_stamp=time_stamp, subfolder=subfolder
+        source_file, time_stamp=time_stamp, subfolder=subfolder,
+        source_data=source_data, analysis_name=analysis_name,
+        dataset_id=dataset_id, version=version, parameters=parameters,
+        create=source_data is not None
     )
     file_name = f"{time_stamp}-{name}.txt"
     return folder_path / file_name

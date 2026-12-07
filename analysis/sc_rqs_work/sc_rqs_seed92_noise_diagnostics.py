@@ -1,4 +1,4 @@
-﻿"""Read-only RQS sample-count, shot-noise and forward-model diagnostics."""
+"""Read-only RQS sample-count, shot-noise and forward-model diagnostics."""
 import os
 os.environ["OPENBLAS_NUM_THREADS"]="1"
 os.environ["MKL_NUM_THREADS"]="1"
@@ -14,7 +14,7 @@ from analysis.sc_rqs_work.sc_rqs_multimask_reconstruction import matrix
 ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master")
 SOURCES=[("seed92","rqs_multimask_correlation","c7e12de1a0a6")]
 from datetime import datetime
-OUT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\sc_rqs_seed92_analysis\2026_12\2026_12_05_seed92_c7e12de1a0a6")
+OUT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_sc_analysis\rqs_multimask_correlation\sc_rqs_seed92_analysis\2026_12\2026_12_05_seed92_c7e12de1a0a6")
 OUT.mkdir(parents=True,exist_ok=False)
 rng=np.random.default_rng(20261204)
 def rms(x,axis=None):return np.sqrt(np.mean(x*x,axis=axis))

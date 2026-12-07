@@ -36,7 +36,7 @@ from threadpoolctl import threadpool_limits
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_spin_echo_v14_beta2_taper0_rerank as v14
 
-ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 OUTROOT=ROOT/r"spin_echo_v30_configurable_search\2026_09"
 V22ROOT=ROOT/r"c13_spin_echo_v22_full_physical_rerank\2026_09"
 V29=ROOT/r"spin_echo_v29_final_consensus_52G\2026_09"

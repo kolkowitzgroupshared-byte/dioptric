@@ -27,11 +27,11 @@ import pandas as pd
 from matplotlib.backends.backend_pdf import PdfPages
 
 ROOT=Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v22_full_physical_rerank\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v22_full_physical_rerank\2026_09"
 )
 CONFIG="smax30_tol12_pool8_sub1_topO2_topG4_cap40"
 DEFAULT_OUT=Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v23_cross_field_consistency\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v23_cross_field_consistency\2026_09"
 )
 def canon(value):
     if value is None or (isinstance(value,float) and np.isnan(value)):

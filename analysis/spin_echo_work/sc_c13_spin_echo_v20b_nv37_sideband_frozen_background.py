@@ -23,7 +23,7 @@ import sc_c13_spin_echo_v20_nv37_sideband_weight_diagnostic as v20
 
 V19_FILE=v20.V19_FILE
 DEFAULT_OUT=Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v20b_nv37_sideband_frozen_bg\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v20b_nv37_sideband_frozen_bg\2026_09"
 )
 RANDOM_STARTS=30
 ROBUST_NFEV=18000
@@ -132,7 +132,7 @@ def run(args):
     bg=th[:9]; seed_scale=float(q.shared_scale); seed_phases=th[10:].reshape(3,2)
 
     v14root=Path(
-        r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
+        r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
     )
     vf=max(v14root.glob("*52G*v14_beta2_taper0_candidate_fits.csv.gz"),key=lambda p:p.stat().st_mtime)
     vd=pd.read_csv(vf)

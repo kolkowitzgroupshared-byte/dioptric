@@ -23,8 +23,8 @@ from threadpoolctl import threadpool_limits
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_spin_echo_v14_beta2_taper0_rerank as v14
 
-V24=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v24_targeted_heavy_52G\2026_09")
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v25_background_ablation_52G\2026_09")
+V24=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v24_targeted_heavy_52G\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v25_background_ablation_52G\2026_09")
 MODELS={
     "reduced": {5:2.0,6:0.0},
     "beta_free": {6:0.0},

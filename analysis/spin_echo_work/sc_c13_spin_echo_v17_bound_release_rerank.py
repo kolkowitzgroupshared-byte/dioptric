@@ -24,7 +24,7 @@ v6.VISIBILITY_SCALE_MAX = 5.0
 MODEL_TAG = "v17_beta2_taper0_smax5_boundrelease"
 RELEASE_THRESHOLD = 2.90
 DEFAULT_OUT = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo"
     r"\spin_echo_v17_beta2_taper0_smax5_boundrelease\2026_09"
 )
 def stage1_release_nv(field, nv, records, t, y, e, checkpoint, max_nfev):

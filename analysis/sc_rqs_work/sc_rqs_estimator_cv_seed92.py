@@ -1,4 +1,4 @@
-﻿"""Exploratory independent-run, held-out-row comparison of RQS inverse estimators.
+"""Exploratory independent-run, held-out-row comparison of RQS inverse estimators.
 No raw-data edits or hardware access. Fixed models; not a final model-selection test.
 """
 import os
@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import numpy as np
 from scipy.optimize import nnls
-ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\sc_rqs_seed92_analysis\2026_12\2026_12_05_seed92_c7e12de1a0a6")
+ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_sc_analysis\rqs_multimask_correlation\sc_rqs_seed92_analysis\2026_12\2026_12_05_seed92_c7e12de1a0a6")
 rng=np.random.default_rng(512)
 folds=np.array_split(rng.permutation(128),4)
 def fit(A,Y,tr,te,smooth=0.,ridge=0.):

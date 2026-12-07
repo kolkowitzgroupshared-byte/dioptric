@@ -27,7 +27,7 @@ import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_spin_echo_v16_c13_product_diagnostic as v16
 
 DEFAULT_OUT = Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v17_phase_cross_terms\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v17_phase_cross_terms\2026_09"
 )
 TARGET_NVS = (171, 37, 168, 85)
 SCALE_MAX = 6.0

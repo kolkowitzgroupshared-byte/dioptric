@@ -138,7 +138,7 @@ def simulation_pages(result,recon):
     # Archived search, distinct from the freshly evaluated frozen protocols.
     from pathlib import Path
     import json
-    archive=json.loads(Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\sc_rqs_design_simulations\2026_12\rqs_fixed6_optimization_archive.json").read_text())
+    archive=json.loads(Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_sc_analysis\rqs_multimask_correlation\sc_rqs_design_simulations\2026_12\rqs_fixed6_optimization_archive.json").read_text())
     cap=np.array(archive["caps"])
     fig,ax=page("Why seven masks?","Archived fixed-6-us mask-count sweep, 128 samples; adaptive storage-delay allocation")
     for scenario,values in archive["rms"].items():

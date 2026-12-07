@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import numpy as np
 from scipy.optimize import nnls
-ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\sc_rqs_sample_noise_diagnostics\2026_12\2026_12_04-21_03_33")
+ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_sc_analysis\rqs_multimask_correlation\sc_rqs_sample_noise_diagnostics\2026_12\2026_12_04-21_03_33")
 rng=np.random.default_rng(512)
 folds=np.array_split(rng.permutation(128),4)
 def fit(A,Y,tr,te,smooth=0.,ridge=0.):

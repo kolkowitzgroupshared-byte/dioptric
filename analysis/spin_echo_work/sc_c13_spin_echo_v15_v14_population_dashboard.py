@@ -29,8 +29,8 @@ import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_spin_echo_v7_diagnostic as v7
 import sc_c13_spin_echo_v8_physical_bath_diagnostic as v8
 
-V14_ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09")
-OUT_ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v15_v14_population_dashboard\2026_09")
+V14_ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09")
+OUT_ROOT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v15_v14_population_dashboard\2026_09")
 POOR_REDCHI=2.5
 SCALE_BOUND=2.94
 

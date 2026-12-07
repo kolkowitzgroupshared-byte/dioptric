@@ -30,7 +30,7 @@ from scipy.optimize import least_squares
 from threadpoolctl import threadpool_limits
 from analysis.spin_echo_work import fitter_module_for_spin_echo as oldfit
 
-SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 RESULT_TAG = "spin_echo_old_protocol_ranked_49G"
 OUTPUT_DIR = None
 CATALOG_PATH = REPO_ROOT / "analysis" / "spin_echo_work" / "essem_freq_kappa_catalog_22A_49G.json"

@@ -11,8 +11,8 @@ import matplotlib.pyplot as plt
 from analysis.sc_rqs_work.sc_rqs_higher_moments import extract
 from analysis.sc_rqs_work.sc_rqs_multimask_reconstruction import matrix
 ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master")
-OUT=ROOT/"sc_rqs_seed92_analysis"/"2026_12"/"2026_12_05_seed92_c7e12de1a0a6"
-prior=ROOT/"sc_rqs_sample_noise_diagnostics"/"2026_12"/"2026_12_04-21_03_33"
+OUT=ROOT.parent / "branch_sc_analysis" / "rqs_multimask_correlation" / "sc_rqs_seed92_analysis"/"2026_12"/"2026_12_05_seed92_c7e12de1a0a6"
+prior=ROOT.parent / "branch_sc_analysis" / "rqs_multimask_correlation" / "sc_rqs_sample_noise_diagnostics"/"2026_12"/"2026_12_04-21_03_33"
 src=[next((ROOT/"rqs_multimask_correlation"/"2026_12").glob("*"+i+"-manifest.json")) for i in ("8f37c947671b","c7e12de1a0a6")]
 rs=[extract(s,2.5) for s in src]
 zs=[np.load(prior/"original.npz"),np.load(OUT/"seed92.npz")]

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import numpy as np
 from scipy.optimize import nnls
-ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_master\sc_rqs_sample_noise_diagnostics\2026_12\2026_12_04-21_03_33")
+ROOT=Path(r"\\192.168.0.197\G\nvdata\pc_Purcell\branch_sc_analysis\rqs_multimask_correlation\sc_rqs_sample_noise_diagnostics\2026_12\2026_12_04-21_03_33")
 rng=np.random.default_rng(42)
 folds=[rng.permutation(128) for _ in range(10)]
 def rms(x):return float(np.sqrt(np.mean(x*x)))

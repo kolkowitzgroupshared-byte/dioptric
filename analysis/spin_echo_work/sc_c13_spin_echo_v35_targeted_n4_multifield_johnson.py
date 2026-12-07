@@ -13,8 +13,8 @@ for q in (HERE,REPO_ROOT):
 import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_c13_spin_echo_v32_joint_multifield_johnson as v32
 
-V33=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo_v33_targeted_n3_multifield_johnson\2026_09\strong_db10p0_parents5_pdb20p0_cap150_reduced_smax30p0")
-OUTROOT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v35_targeted_n4_multifield_johnson\2026_09")
+V33=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo_v33_targeted_n3_multifield_johnson\2026_09\strong_db10p0_parents5_pdb20p0_cap150_reduced_smax30p0")
+OUTROOT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v35_targeted_n4_multifield_johnson\2026_09")
 PRIORITY=[48,60,167,187,191]
 def tup(x): return tuple(int(v) for v in ast.literal_eval(str(x)))
 def parent_from_row(r):
@@ -29,7 +29,7 @@ def parent_from_row(r):
 def load_pool(nv):
     p=v32.BASE/"checkpoints"/f"nv_{nv:04d}_pool.csv" if hasattr(v32,"BASE") else None
     if p is None or not p.exists():
-        p=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v32_joint_multifield_johnson\2026_09\N2_pool30_freq6_beam10_cap120_reduced_smax30p0\checkpoints")/f"nv_{nv:04d}_pool.csv"
+        p=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v32_joint_multifield_johnson\2026_09\N2_pool30_freq6_beam10_cap120_reduced_smax30p0\checkpoints")/f"nv_{nv:04d}_pool.csv"
     d=pd.read_csv(p)
     return sorted(set(d.site_id.astype(int)))
 def n0fits(nv,cand):
@@ -85,7 +85,7 @@ def fit_nv(nv,data,cats,v32cand,n3,args,ckdir):
     return str(cp)
 def run(args):
     data,seeds,cats=v32.load_all()
-    v32cand=pd.read_csv(Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\c13_spin_echo_v32_joint_multifield_johnson\2026_09\N2_pool30_freq6_beam10_cap120_reduced_smax30p0\v32_joint_candidates.csv.gz"))
+    v32cand=pd.read_csv(Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\c13_spin_echo_v32_joint_multifield_johnson\2026_09\N2_pool30_freq6_beam10_cap120_reduced_smax30p0\v32_joint_candidates.csv.gz"))
     n3=pd.read_csv(V33/"v33_n3_candidates.csv.gz")
     n3win=pd.read_csv(V33/"v33_final_winners_204.csv")
     out=OUTROOT/f"priority5_parents{args.parent_count}_pdb{args.parent_delta_bic:g}_cap{args.candidate_cap}_{args.background}_smax{args.scale_max:g}"

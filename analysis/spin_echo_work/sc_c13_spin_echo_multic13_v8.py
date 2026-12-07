@@ -42,7 +42,7 @@ if str(REPO) not in sys.path:
 from analysis.spin_echo_work import fitter_module_for_spin_echo as oldfit
 
 # ---------------- user settings ----------------------------------------------
-MAPPED_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+MAPPED_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 UNC_ROOT = Path(r"\\192.168.0.197\G\nvdata\pc_NVOffice\branch_master\spin_echo")
 RESULT_TAG = "spin_echo_old_protocol_ranked_52G"
 CATALOG_PATH = REPO / r"analysis\spin_echo_work\essem_freq_kappa_catalog_22A_52G.json"

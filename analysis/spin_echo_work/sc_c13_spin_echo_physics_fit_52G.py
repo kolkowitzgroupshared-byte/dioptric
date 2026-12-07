@@ -65,7 +65,7 @@ from threadpoolctl import threadpool_limits
 # DATA / PHYSICS
 # =============================================================================
 
-SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+SEARCH_ROOT = Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
 RESULT_TAG = "spin_echo_old_protocol_ranked_52G"
 
 ALL_ATTEMPTS_PATH = None

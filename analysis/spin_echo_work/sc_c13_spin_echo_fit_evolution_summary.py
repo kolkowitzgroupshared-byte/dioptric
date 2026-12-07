@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 
 ROOTS = {
-    "49G": Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\sc_c13_spin_echo_old_protocol_ranked_49G\2026_09"),
-    "52G": Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\sc_c13_spin_echo_physics_fit_52G_nv_pillar_array\2026_09"),
+    "49G": Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\sc_c13_spin_echo_old_protocol_ranked_49G\2026_09"),
+    "52G": Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\sc_c13_spin_echo_physics_fit_52G_nv_pillar_array\2026_09"),
 }
 ORDER = ["V1", "V2", "V3", "V4", "V5", "V6"]
 POOR_REDCHI = 2.5
@@ -559,7 +559,7 @@ def main():
         out=Path(args.output)
     else:
         ym=datetime.now().strftime("%Y_%m")
-        outdir=(Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo")
+        outdir=(Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo")
                 /"spin_echo_fit_evolution_summary"/ym)
         out=outdir/f"spin_echo_fit_evolution_summary_{args.field}.pdf"
     out.parent.mkdir(parents=True,exist_ok=True)

@@ -35,7 +35,7 @@ NV=37
 FULL_SITES=(31,24,78)
 V19_FILE=v20.V19_FILE
 DEFAULT_OUT=Path(
-    r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v21_nv37_model_order\2026_09"
+    r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v21_nv37_model_order\2026_09"
 )
 def subsets():
     out=[]
@@ -143,7 +143,7 @@ def run(args):
     bg=th[:9]; scale=float(q.shared_scale); phmap=phase_seed_map(th)
 
     v14root=Path(
-        r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
+        r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v14_beta2_taper0_rerank\2026_09"
     )
     vf=max(v14root.glob("*52G*v14_beta2_taper0_candidate_fits.csv.gz"),
            key=lambda p:p.stat().st_mtime)

@@ -74,7 +74,7 @@ def predicted_resonances():
 
 
 def read_fits(folder, n):
-    file=ROOT/'sc_resonance_analysis_optimized'/'resonance_analysis'/folder/'fit_parameters_all.csv'
+    file=ROOT.parent / "branch_sc_analysis" / "resonance" / "sc_resonance_analysis_optimized"/'resonance_analysis'/folder/'fit_parameters_all.csv'
     rows=[None]*n
     with file.open(newline='',encoding='utf-8-sig') as f:
         for r in csv.DictReader(f):

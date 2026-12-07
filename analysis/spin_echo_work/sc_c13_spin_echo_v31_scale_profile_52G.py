@@ -26,8 +26,8 @@ import sc_c13_spin_echo_physical_family_search_v6 as v6
 import sc_c13_spin_echo_v27_residual_driven_add_site_52G as v27
 import sc_c13_spin_echo_v28_parsimony_rerank_52G as v28
 
-ROOT30=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v30_consolidated_state_52G\2026_09")
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v31_scale_profile_52G\2026_09")
+ROOT30=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v30_consolidated_state_52G\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v31_scale_profile_52G\2026_09")
 S_GRID=np.array([0.25,0.5,0.75,1,1.5,2,3,4,5,6,8,10,12,15,20,25,30],float)
 def sites_from_ids(catalog,ori,site_key):
     ids=tuple(int(x) for x in ast.literal_eval(str(site_key)))

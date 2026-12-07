@@ -28,7 +28,7 @@ import sc_c13_spin_echo_v26_residual_error_diagnostics_52G as v26
 import sc_c13_spin_echo_v27_residual_driven_add_site_52G as v27
 
 ROOT27=v27.OUT
-OUT=Path(r"G:\nvdata\pc_NVOffice\branch_master\c13_spin_echo\spin_echo_v28_parsimony_rerank_52G\2026_09")
+OUT=Path(r"G:\nvdata\pc_NVOffice\branch_sc_analysis\spin_echo\c13_spin_echo\spin_echo_v28_parsimony_rerank_52G\2026_09")
 TOP_NEW=8
 def get_catalog_site(catalog,ori,sid):
     hit=catalog[
