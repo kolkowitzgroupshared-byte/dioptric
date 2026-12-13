@@ -1267,6 +1267,14 @@ if __name__ == "__main__":
                  "2026_11_21-23_25_02-johnson-nv0_2026_10_02"
                  ]
     
+    file_stem = ["2026_12_11-16_30_41-johnson-nv0_2026_10_02",
+                 ]
+        
+    file_stem = [
+                "2026_12_12-13_56_35-johnson-nv0_2026_10_02",
+                "2026_12_12-12_16_42-johnson-nv0_2026_10_02",
+                 ]
+    
     data = dm.get_raw_data(
         file_stem=file_stem,
         load_npz=True,
@@ -1279,6 +1287,7 @@ if __name__ == "__main__":
     counts = np.asarray(
         data["counts"]
     )
+    
     print(f"  counts={counts.shape} {counts.dtype}")
     sig_counts = counts[0]
     ref_counts = counts[1]
@@ -1331,7 +1340,7 @@ if __name__ == "__main__":
         # Histogram
         period_bin_width=8,
         period_round_to=4,
-        period_keep_range=(160, 220),
+        period_keep_range=(0, 400),
 
         # Save
         save_individual_pdf=True,

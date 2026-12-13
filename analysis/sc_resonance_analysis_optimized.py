@@ -35,6 +35,7 @@ from datetime import datetime
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from networkx import johnson
 import numpy as np
 from joblib import Parallel, delayed, parallel_backend
 from matplotlib.backends.backend_pdf import PdfPages
@@ -2078,7 +2079,10 @@ if __name__ == "__main__":
     file_ids = ["2026_11_10-08_28_26-johnson-nv0_2026_10_02"]
     
     file_ids = ["2026_11_12-15_45_07-johnson-nv0_2026_10_02"]
+    
+    # new set of NVs after remounting the sample 
+    file_ids = ["2026_12_11-10_29_54-johnson-nv0_2026_10_02"]
 
-
+    file_ids = ["2026_12_12-03_54_48-johnson-nv0_2026_10_02"]
     # Run analysis using the final active file_ids assignment above.
     analyze(file_ids)

@@ -1318,7 +1318,7 @@ if __name__ == "__main__":
     file_id = "2026_10_09-13_23_31-johnson-nv0_2026_10_02" ## readout amp
     file_id = "2026_10_14-01_50_17-johnson-nv0_2026_10_02" ## readout amp
     file_id = "2026_10_14-19_19_54-johnson-nv0_2026_10_02" ## readout amp
-    
+    file_id = "2026_12_11-02_14_49-johnson-nv0_2026_10_02" ## readout amp
     if run_new_processing:
         raw_data = dm.get_raw_data(
             file_stem=file_id,
@@ -1351,6 +1351,7 @@ if __name__ == "__main__":
     analyzed_file_id = "2026_10_09-14_09_10-optimization_processed_full_2026_10_09-13_23_31-johnson-nv0_2026_10_02"
     analyzed_file_id = "2026_10_14-13_03_20-optimization_processed_full_2026_10_14-01_50_17-johnson-nv0_2026_10_02"
     analyzed_file_id = "2026_10_14-19_25_31-optimization_processed_full_2026_10_14-19_19_54-johnson-nv0_2026_10_02"
+    analyzed_file_id = "2026_12_11-18_39_17-optimization_processed_full_2026_12_11-02_14_49-johnson-nv0_2026_10_02"
     analyzed = dm.get_raw_data(
         file_stem=analyzed_file_id,
         load_npz=True,

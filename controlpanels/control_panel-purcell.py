@@ -76,6 +76,7 @@ from majorroutines.widefield import (
     rqs_c13_correlation,
     rqs_multimask_correlation,
     rqs_high_order_correlation,
+    rqs_adaptive_two_pulse,
     xy_tone,
     pi_pair_check
 )
@@ -103,7 +104,7 @@ def do_widefield_image_sample(nv_sig, num_reps=1):
 
 
 def do_scanning_image_sample(nv_sig):
-    scan_range = 15
+    scan_range = 10
     num_steps =15
     image_sample.scanning(nv_sig, scan_range, scan_range, num_steps)
 
@@ -119,8 +120,8 @@ def do_red_calibration_image(nv_sig, coords_list, force_laser_key=None, num_reps
 
 
 def do_scanning_image_full_roi(nv_sig):
-    total_range = 48
-    scan_range = 12
+    total_range = 50
+    scan_range = 10
     num_steps = 15
     image_sample.scanning_full_roi(nv_sig, total_range, scan_range, num_steps)
 
@@ -201,7 +202,7 @@ def do_optimize_readout_amp(nv_list):
     num_runs =200
     min_amp = 0.8
     max_amp = 1.2
-    for _ in range(2):
+    for _ in range(1):
         optimize_charge_state_histograms.optimize_readout_amp(
             nv_list, num_steps, num_reps, num_runs, min_amp, max_amp
         )
@@ -895,8 +896,8 @@ def do_calibrate_iq_delay(nv_list):
 
 
 def do_resonance(nv_list):
-    freq_center = 2.7924 #2.87
-    freq_range = 0.05 #0.20
+    freq_center = 2.87 
+    freq_range = 0.20
     num_steps = 41
     num_reps = 3
     num_runs = 500
@@ -1084,7 +1085,7 @@ def do_rqs_c13_correlation(
     lag_correction_cc=None,
     **kwargs,
 ):
-    # Correlation delay: 0.2–40.2 us, spacing 800 ns
+    # Correlation delay: 0.2â€“40.2 us, spacing 800 ns
     if lag_ns is None:
         lag_ns = np.arange(200, 60201, 1000)
 
@@ -1224,6 +1225,30 @@ def do_rqs_optimized_16_mask_correlation(
             break
 
 
+def do_rqs_adaptive_two_pulse(
+    nv_list,
+    *,
+    num_reps=2,
+    checkpoint_runs=50,
+    timing_verified=False,
+    skip_simulator_validation=False,
+    protocol_path=None,
+    certificate_path=None,
+    resume_manifest=None,
+    confirm_previous_stopped=False,
+):
+    kwargs = dict(num_reps=num_reps, checkpoint_runs=checkpoint_runs,
+                  timing_verified=timing_verified,
+                  skip_simulator_validation=skip_simulator_validation,
+                  resume_manifest=resume_manifest,
+                  confirm_previous_stopped=confirm_previous_stopped)
+    if protocol_path is not None:
+        kwargs["protocol_path"] = protocol_path
+    if certificate_path is not None:
+        kwargs["certificate_path"] = certificate_path
+    return rqs_adaptive_two_pulse.acquire(nv_list, **kwargs)
+
+
 def do_rqs_high_order_correlation(
     nv_list,
     *,
@@ -1265,10 +1290,10 @@ def do_rqs_high_order_correlation(
         
 def do_rabi(nv_list):
     min_tau = 16
-    max_tau = 400 + min_tau
+    max_tau = 480 + min_tau
     num_steps = 31
     num_reps = 10
-    num_runs = 30 #100
+    num_runs = 100
     uwave_ind_list = [1]
     for _ in range(3):
         rabi.main(nv_list, num_steps, num_reps, num_runs, min_tau, max_tau, uwave_ind_list)
@@ -1422,7 +1447,7 @@ def do_two_block_hahn_correlation_dm(nv_list):
 #     num_runs = 600
 
 #     print(
-#         f"[Spin Echo] Running with {num_steps} τ values, revival_period={revival_period}"
+#         f"[Spin Echo] Running with {num_steps} Ï„ values, revival_period={revival_period}"
 #     )
 
 #     for _ in range(1):
@@ -1502,8 +1527,8 @@ def build_xy8_dip_taus(
         if s % 4 != 0:
             raise ValueError(f"step {s} ns must be multiple of 4 ns")
 
-    TL_us = float(revival_2tau_us)      # echo revival in 2τ
-    base_center_us = TL_us / 4.0        # XY8 dip fundamental near τ ~ TL/4
+    TL_us = float(revival_2tau_us)      # echo revival in 2Ï„
+    base_center_us = TL_us / 4.0        # XY8 dip fundamental near Ï„ ~ TL/4
 
     taus_all = []
 
@@ -1588,7 +1613,7 @@ def do_xy(nv_list, xy_seq="xy8-1", min_tau_ns=200, hahn_max_tau_ns=1_000_000, n_
 
 
 def do_xy4_no_tone(nv_list): 
-    taus = list(range(500, 10001, 200)) # ns; tau = 2500 is the XY4 tone run’s 5 us pulse spacing 
+    taus = list(range(500, 10001, 200)) # ns; tau = 2500 is the XY4 tone runâ€™s 5 us pulse spacing 
     xy.main(nv_list, len(taus), 10, 30, taus, [1], "xy4-3")
 
 def do_xy_uniform_revival_scan(nv_list, xy_seq="xy8-1"):
@@ -1607,7 +1632,7 @@ def do_xy_uniform_revival_scan(nv_list, xy_seq="xy8-1"):
     second_dip = np.linspace(3*dip - dip_width, 3*dip + dip_width, 21)
     taus.extend(second_dip[1:-1].tolist())
     second_dip = np.linspace(3*dip + dip_width, 5*dip + dip_width, 21)
-    # Round τ to 4 ns resolution
+    # Round Ï„ to 4 ns resolution
     # taus = [round(tau / 4) * 4 for tau in taus]
     # taus = sorted(set(taus))  # remove duplicates
     num_reps = 2
@@ -1616,7 +1641,7 @@ def do_xy_uniform_revival_scan(nv_list, xy_seq="xy8-1"):
     uwave_ind_list = [0, 1]
 
     print(
-        f"[XY8 Uniform] Scanning {num_steps} τ values from {taus[0]} to {taus[-1]} ns"
+        f"[XY8 Uniform] Scanning {num_steps} Ï„ values from {taus[0]} to {taus[-1]} ns"
     )
     for _ in range(4):
         xy.main(
@@ -1672,7 +1697,7 @@ def do_xy_revival_scan(nv_list, xy_seq="xy8-1"):
     uwave_ind_list = [1]
 
     print(
-        f"[{xy_seq}] Running with {num_steps} τ values, targeting {num_revivals} revivals starting at {revival_time} ns"
+        f"[{xy_seq}] Running with {num_steps} Ï„ values, targeting {num_revivals} revivals starting at {revival_time} ns"
     )
 
     for _ in range(4):
@@ -1843,6 +1868,7 @@ def do_charge_quantum_jump(nv_list):
 def do_opx_constant_ac():
     cxn = common.labrad_connect()
     opx = cxn.QM_opx
+    sig_gen = cxn.sig_gen_STAN_sg394_1
 
     # num_reps = 1000
     # start = time.time()
@@ -1851,29 +1877,34 @@ def do_opx_constant_ac():
     # stop = time.time()
     # print((stop - start) / num_reps)
 
-    # Microwave test
-    sig_gen = cxn.sig_gen_STAN_sg394_1
-    freq = 2.795  #GHZ
-    amp = 0  #dBm
-    chan = 10
-    sig_gen.set_amp(amp)  
-    sig_gen.set_freq(freq)
-    sig_gen.uwave_on()
-    opx.constant_ac([chan])
+    # # Microwave test
+    # freq = 2.795  #GHZ
+    # amp = 0  #dBm
+    # chan = 10
+    # sig_gen.set_amp(amp)  
+    # sig_gen.set_freq(freq)
+    # sig_gen.uwave_on()
+    # opx.constant_ac([chan])
 
     # Camera frame rate test
     # seq_args = [500]
     # seq_args_string = tb.encode_seq_args(seq_args)
     # opx.stream_load("camera_test.py", seq_args_string)
     # opx.stream_start()
-
+    
+    # # 
+    # 100 Hz — multimeter test
+    # opx.constant_ac([], [1], [0.3], [0.0001])
+    # 16.7 kHz
+    # opx.constant_ac([], [1], [0.1], [0.032])
+        
     # # Yellow
-    # opx.constant_ac(
-    #     [],  # Digital channels
-    #     [7],  # Analog channels
-    #     [0.45],  # Analog voltages
-    #     [0],  # Analog frequencies
-    # )
+    opx.constant_ac(
+        [],  # Digital channels
+        [7],  # Analog channels
+        [0.45],  # Analog voltages
+        [0],  # Analog frequencies
+    )
     # opx.constant_ac([4])  # Just laser
     # Red
     # freqs = [65, 75, 85]
@@ -1935,13 +1966,14 @@ def do_opx_constant_ac():
     #     [72.0, 72.0],  # Analog frequencies
     # )
 
-    # # Green + yellow
+    # Green + yellow
     # opx.constant_ac(
     #     [4],  # Digital channels11
     #     [3, 4, 7],  # Analog channels
     #     [0.06, 0.06, 0.45],  # Analog voltages
     #     [101.0, 101.0, 0],  # Analog frequencies
     # )
+    
     # # Red + green + Yellow
     # opx.constant_ac(
     #     [4, 1],  # Digital channels1
@@ -2111,7 +2143,7 @@ def scan_equilateral_triangle(nv_sig, center_coord=(0, 0), radius=0.2):
         do_scanning_image_sample(nv_sig)
 
 def do_spin_echo_tone(nv_list):
-    amps_v = np.linspace(0, 0.1, 21).tolist()
+    amps_v = np.linspace(0, 0.5, 11).tolist()
     spin_echo_tone.main(nv_list, num_reps=10, num_runs=100, amps_v=amps_v,
                         freq_hz=16.7e3, attenuation_db=None)
 def do_xy_tone(nv_list):
@@ -2247,13 +2279,12 @@ if __name__ == "__main__":
     sample_name = "johnson"
     magnet_angle = 90
     date_str = "2026_10_02"
-    sample_coords = [0.1, 0.0]
-    z_coord = -0.6   
+    sample_coords = [-0.8, -0.8]
+    z_coord = 0.2  
     
     config = common.get_config_dict()
     file_path = config["SpatialCalibrations"]["active_nv_coords_path"]
     pixel_coords_list = load_nv_coords(file_path=file_path).tolist()
-   
     green_coords_list = [
         [
             round(coord, 3)
@@ -2282,27 +2313,25 @@ if __name__ == "__main__":
     # print(green_coords_list)
     # sys.exit()
     
-    # # ref parameters for -0.1 layer
-    # pixel_coords_list =[
-    #     [151.893, 147.049],
-    #     [68.942, 52.819],
-    #     [168.963, 261.389] , 
-    #     [255.325, 177.995],      
+    # ref parameters for -0.1 layer
+    # pixel_coords_list = [
+    #     [144.467, 149.072],
+    #     [31.229, 49.93 ],
+    #     [216.602, 282.668],
+    #     [289.235, 186.348],
     # ]
     # green_coords_list = [
-    #     [100.295, 100.588],
-    #     [112.204, 119.398],
-    #     [100.614, 79.875],
-    #     [83.01, 92.325],
-
+    #     [102.013, 101.38],
+    #     [118.527, 122.362],
+    #     [93.857, 75.537],
+    #     [77.992, 90.287],
     # ]
     # red_coords_list = [
-    #     [69.197, 69.994],
-    #     [78.767, 85.575],
-    #     [69.659, 53.108],
-    #     [55.123, 62.905],
+    #     [70.596, 70.674],
+    #     [83.916, 88.12],
+    #     [64.168, 49.434],
+    #     [51.034, 61.141],
     # ]
-    
     # -------------------------------------------
     # num_nvs
     # -------------------------------------------
@@ -2379,7 +2408,7 @@ if __name__ == "__main__":
     ]
     
     pol_duration_list = [1000] * num_nvs
-    # scc_duration_list = [88] * num_nvs
+    scc_duration_list = [88] * num_nvs
 
     # sys.exit()
     # nv_list[i] will have the ith coordinates from the above lists
@@ -2405,7 +2434,7 @@ if __name__ == "__main__":
             pulse_amps={
                 # VirtualLaserKey.CHARGE_POL: charge_pol_amps[ind],
                 # VirtualLaserKey.ION: scc_amp_list[ind],  
-                VirtualLaserKey.SCC: scc_amp_list[ind],
+                # VirtualLaserKey.SCC: scc_amp_list[ind],
             },
         )
         nv_list.append(nv_sig)
@@ -2413,7 +2442,7 @@ if __name__ == "__main__":
     nv_list[0].representative = True
     repr_nv_sig = widefield.get_repr_nv_sig(nv_list)
     nv_sig = widefield.get_repr_nv_sig(nv_list)
-    nv_sig.expected_counts = 777.0 
+    nv_sig.expected_counts = 960
     # nv_list = nv_list[::-1]  # flipping the order of NVs
     # nv_list = nv_list[:100]
     print(f"length of NVs list:{len(nv_list)}")
@@ -2429,7 +2458,7 @@ if __name__ == "__main__":
             f.write("running")
         kpl.init_kplotlib()
         # tb.init_safe_stop()
-        # widefield.reset_all_drift()1
+        # widefield.reset_all_drift()
         # do_optimize_z(nv_sig)
         # do_optimize_xyz(nv_sig) 
         # pos.set_xyz_on_nv(nv_sig)
@@ -2455,7 +2484,6 @@ if __name__ == "__main__":
         #     force_laser_key=VirtualLaserKey.IMAGING,
         # )
         
-        
         do_compensate_for_drift(nv_sig)
 
         # try:
@@ -2468,11 +2496,12 @@ if __name__ == "__main__":
         
         do_widefield_image_sample(nv_sig, 50) 
         # do_widefield_image_sample(nv_sig, 400)
+        
 
         # for nv in nv_list: 
         #     do_scanning_image_sample_zoom(nv)
 
-        # do_scanning_image_sample(nv_sig)    #Green scan
+        # do_scanning_image_sample(nv_sig)
         # do_scanning_image_sample_zoom(nv_sig)
         
         # do_scanning_image_full_roi(nv_sig)
@@ -2481,7 +2510,7 @@ if __name__ == "__main__":
         # piezo_voltage_to_pixel_calibration()
         # do_image_nv_list(nv_list)
         # do_image_single_nv(nv_sig)
-        # z_range = np.linspace(-1.0, 1.0, 11)
+        # z_range = np.linspace(-1.0, 1.0, 21)
         # for z in z_range:
         #     nv_sig.coords[CoordsKey.Z] = z
         #     do_scanning_image_sample(nv_sig)
@@ -2589,8 +2618,18 @@ if __name__ == "__main__":
         # do_rqs_c13_correlation(nv_list)
         # do_rqs_multimask_correlation(nv_list)
         # do_rqs_multimask_correlation(nv_list, design_seed=92, num_iterations=1)
-        do_rqs_optimized_16_mask_correlation(nv_list, timing_verified=True)  # after timing validation
-        
+        # do_rqs_optimized_16_mask_correlation(nv_list, timing_verified=True)  # after timing validation
+        # do_rqs_adaptive_two_pulse(nv_list, timing_verified=True, skip_simulator_validation=True,
+        # )
+        # rqs_adaptive_two_pulse.STOP_FILE.unlink(missing_ok=True)
+        # do_rqs_adaptive_two_pulse(
+        #     nv_list,
+        #     timing_verified=True,
+        #     skip_simulator_validation=True,
+        #     confirm_previous_stopped=True,
+        #     resume_manifest=r"G:\nvdata\pc_Purcell\branch_master\rqs_adaptive_two_pulse\2026_12\2026_12_08-01_33_05-johnson-nv0_2026_10_02-rqs-adaptive-b1cee08f882b-manifest.json",
+        # )
+                        
         # Short initial checks using measured timing corrections.
         # do_rqs_optimized_correlation(nv_list, design_version="v1",
         #     num_runs=5, validation_pilot=True, allow_candidate_timing=True)

@@ -32,19 +32,19 @@ green_laser_aod = "laser_INTE_520_aod"
 red_laser_aod = "laser_COBO_638_aod"
 
 calibration_coords_pixel = [
-    [68.942, 52.819],
-    [168.963, 261.389] , 
-    [255.325, 177.995],    
+    [31.229, 49.93 ],
+    [216.602, 282.668],
+    [289.235, 186.348],
 ]
 calibration_coords_green = [
-    [112.204, 119.398],
-    [100.614, 79.875],
-    [83.01, 92.325],
+    [118.527, 122.362],
+    [93.857, 75.537],
+    [77.992, 90.287],
 ]
 calibration_coords_red = [
-    [78.767, 85.575],
-    [69.659, 53.108],
-    [55.123, 62.905],
+    [83.916, 88.12],
+    [64.168, 49.434],
+    [51.034, 61.141],
 ]
 
 # Create the dictionaries using the provided lists
@@ -79,15 +79,15 @@ pixel_to_sample_affine_transformation_matrix = [
 # Coordinates are [x, y], with matching point order.
 
 calibration_coords_thorcam = [
-    [841.24355653, 600.0],
-    [598.75644347, 600.0],
-    [720.0,        390.0],
+    [838.64548032, 598.5],
+    [601.35451968, 598.5 ],
+    [720.0,        393.0],
 ]
 
 calibration_coords_nuvu = [
-    [ 33.591,  31.996],
-    [ 96.224, 275.617],
-    [274.527, 101.171],
+    [ 36.510,  42.453],
+    [104.532, 279.468],
+    [274.080, 104.339],
 ]
 
 # endregion
@@ -104,6 +104,9 @@ config |= {
     "charge_state_estimation_mode": ChargeStateEstimationMode.THRESHOLDING,
     "windows_repo_path": home / "GitHub/dioptric",
     "disable_z_drift_compensation": False,
+    # Enable each axis only after comparing its camera frames and counts with legacy.
+    "opx_targeting_batch_axes": [],  # e.g. ["green", "z", "red"]
+    "opx_compiled_cache_size": 1,  # optional small LRU; 1 preserves legacy policy
     ###
     # Common durations are in ns
     "CommonDurations": {
@@ -159,9 +162,9 @@ config |= {
     ###
     "SpatialCalibrations": {
         "active_nv_coords_path": (
-            # "slmsuite/nv_blob_detection/nv_blob_564nvs_reordered.npz"
+            "slmsuite/nv_blob_detection/nv_blob_292nvs_reordered.npz"
             # "slmsuite/nv_blob_detection/nv_blob_300nvs_reordered.npz"
-            "slmsuite/nv_blob_detection/nv_blob_119nvs_reordered.npz"
+            # "slmsuite/nv_blob_detection/nv_blob_119nvs_reordered.npz"
         ),
         
         ### SLM / ThorCam / Nuvu calibration files
@@ -209,7 +212,8 @@ config |= {
             1: {
                 "physical_name": "sig_gen_STAN_sg394_1",
                 "uwave_power": 11.0,
-                "frequency": 2.79163, #2.7924,  # 2.79151 with the resonator
+                # "frequency": 2.79163, #2.7924,  # 2.79151 with the resonator
+                "frequency": 2.830699, #2.7924,
                 "rabi_period": 192, #184 ## loop iq
                 "pi_pulse": 92, #96, ## loop iq
                 "pi_on_2_pulse": 44,#48, ## loop iq
@@ -244,8 +248,7 @@ config |= {
         # See camera server file for details
         "readout_mode": 1,  # 16 for double horizontal readout rate (em mode)
         # "readout_mode": 6,  # Fast conventional
-        # "roi": (55, 55, 375, 375),  # offsetX, offsetY, width, height
-        "roi": (100, 95, 300, 300),  # offsetX, offsetY, width, height
+        "roi": (111, 111, 300, 300),  # offsetX, offsetY, width, height
         # "roi": None,  # offsetX, offsetY, width, height
         "scale": 5 / 0.6,  # pixels / micron
     },
@@ -1068,8 +1071,8 @@ opx_config = {
         "red_aod_cw-scc": {"type": "constant", "sample": 0.12},
         # Yellow AOM
         "yellow_imaging": {"type": "constant", "sample": 0.35},
-        "yellow_charge_readout": {"type": "constant", "sample": 0.2932}, ##119NVs
-        # "yellow_charge_readout": {"type": "constant", "sample": 0.4}, ##693NVs
+        # "yellow_charge_readout": {"type": "constant", "sample": 0.2932}, ##119NVs
+        "yellow_charge_readout": {"type": "constant", "sample": 0.3914}, ##293NVs
         "yellow_spin_pol": {"type": "constant", "sample": 0.38},
         "yellow_shelving": {"type": "constant", "sample": 0.20},
         # Other

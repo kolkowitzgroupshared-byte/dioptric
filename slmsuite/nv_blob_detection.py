@@ -674,18 +674,18 @@ if __name__ == "__main__":
     # 1. Create combined image from scan
     # ------------------------------------------------------------
     # process_scan_file(
-    #     file_stem="2026_10_22-14_15_37-johnson-nv0_2026_10_02"
+    #     file_stem="2026_12_10-20_03_19-johnson-nv0_2026_10_02"
     # )
 
     # ------------------------------------------------------------
     # 2. Detect NVs from combined image
     # ------------------------------------------------------------
     nv_coords, spot_weights, spot_sizes, img_array = detect_nvs_from_image(
-        file_stem="2026_10_22-14_18_12-combined_image_array",
+        file_stem="2026_12_11-19_24_48-johnson-nv0_2026_10_02",
         sigma=2.0,
-        lower_threshold=0.03,
+        lower_threshold=0.2,
         integration_radius=2,
-        save=False,
+        save=True,
         plot_title="24ms, Ref",
     )
     kpl.show(block=True)

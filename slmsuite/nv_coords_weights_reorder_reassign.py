@@ -762,13 +762,14 @@ if __name__ == "__main__":
     reorder_coords_flag = True  # Set this flag to enable/disable reordering of NVs
     data = dm.get_raw_data(
         # file_stem="2026_03_10-16_56_54-combined_image_array", load_npz=True
-        file_stem="2026_10_22-15_13_35-johnson-nv0_2026_10_02", load_npz=True
+        file_stem="2026_12_11-19_24_48-johnson-nv0_2026_10_02", load_npz=True
     )
     # img_array = data["img_array"]
     img_array = np.array(data["ref_img_array"])
 
-    # file_path = config["SpatialCalibrations"]["active_nv_coords_path"]
-    file_path="slmsuite/nv_blob_detection/nv_blob_564nvs.npz"
+    config = common.get_config_dict()
+    file_path = config["SpatialCalibrations"]["active_nv_coords_path"]
+    # file_path="slmsuite/nv_blob_detection/nv_blob_282nvs.npz"
     nv_coordinates, spot_weights = load_nv_coords(file_path=file_path)
     
     # data_spot_weight = dm.get_raw_data(
@@ -783,15 +784,7 @@ if __name__ == "__main__":
     # spot_weights = curve_extreme_weights_simple(
     #         spot_weights, scaling_factor=1.5
     #     )
-    # spot_weights = np.array(spot_weights)
-    
-    # fitted_data = dm.get_raw_data(file_stem="2026_03_23-16_39_03-optimal_values_2026_03_22-21_49_52-qnami-nv0_2026_02_20")
-    # saved_summary = dm.get_raw_data(file_stem="2026_03_26-18_13_04-recomputed_summary_w_1_2_1_2026_03_26-15_04_19-optimization_processed_full_raw_data")
-    # optimal_weigths = saved_summary["optimal_weights"]
-    # aom_voltage = saved_summary["aom_voltage"]
-    # print (aom_voltage)
-    # print(aom_voltage)
-    
+    # spot_weights = np.array(spot_weights)    
     # new_coords, keep_mask = update_calibration_pixel_coords(
     #     calibration_coords_pixel,
     #     old_roi=(40, 45, 450, 450),
@@ -855,8 +848,7 @@ if __name__ == "__main__":
     # nv_coordinates[:, 1] += dy
 
     
-    # reference_nv = [151.893, 147.049]
-    reference_nv = [134.109, 143.097]
+    reference_nv = [144.467, 149.072]
     filtered_reordered_coords, filtered_reordered_spot_weights, include_indices = (
         filter_and_reorder_nv_coords(
             nv_coordinates, spot_weights, reference_nv, min_distance=3.0
@@ -962,8 +954,8 @@ if __name__ == "__main__":
     # filtered_reordered_spot_weights = calcualted_spot_weights
     # Manually remove NVs with specified indices
 
+    # indices_to_remove = [3, 218, 248, 259, 261, 268, 266, 271, 285, 288]
     indices_to_remove = []
-    # indices_to_remove = []
     filtered_reordered_coords_0 = [
         coord
         for i, coord in enumerate(filtered_reordered_coords)
@@ -1017,18 +1009,17 @@ if __name__ == "__main__":
     # include_indices = [i for i, val in enumerate(prep_fidelity_list) if val >= 0.4 or val is None]
     # include_indices =  [i for i, val in enumerate(snr_float) if val >= 0.02]
     
-    # data_spot_weight = dm.get_raw_data(
-    #     "2026_10_14-19_32_12-recomputed_summary_w_1_2_2_2026_10_14-19_25_31-optimization_processed_full_2026_10_14-19_19_54-johnson-nv0_2026_10_02"
-    # )
-    # spot_weights = data_spot_weight["optimal_weights"]
-    # # spot_weights  = data_spot_weight["slm_amplitude_weight"]
-
-    # spot_weights = curve_extreme_weights_simple(
-    #         spot_weights, scaling_factor=1.5
-    #     )
-    # spot_weights = np.array(spot_weights)
-    # print (min(spot_weights), max(spot_weights))
-    # filtered_reordered_spot_weights = spot_weights
+    data_spot_weight = dm.get_raw_data(
+        "2026_12_11-18_40_21-recomputed_summary_w_1_2_2_2026_12_11-18_39_17-optimization_processed_full_2026_12_11-02_14_49-johnson-nv0_2026_10_02"
+    )
+    spot_weights = data_spot_weight["optimal_weights"]
+    # spot_weights  = data_spot_weight["slm_amplitude_weight"]
+    spot_weights = curve_extreme_weights_simple(
+            spot_weights, scaling_factor=1.5
+        )
+    spot_weights = np.array(spot_weights)
+    print (min(spot_weights), max(spot_weights))
+    filtered_reordered_spot_weights = spot_weights
     
     
     ###fildelity
@@ -1193,7 +1184,7 @@ if __name__ == "__main__":
     # save_results(
     #     filtered_reordered_coords,
     #     filtered_reordered_spot_weights,
-    #     filename="slmsuite/nv_blob_detection/nv_blob_564nvs_reordered.npz",
+    #     filename="slmsuite/nv_blob_detection/nv_blob_292nvs_reordered.npz",
     # )
 
     # # Plot the original image with circles around each NV
@@ -1209,7 +1200,7 @@ if __name__ == "__main__":
             coord[0],
             coord[1] - sigma - 1,
             str(idx + 1),
-            color="red",
+            color="white",
             fontsize=8,
             ha="center",
         )

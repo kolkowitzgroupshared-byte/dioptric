@@ -79,6 +79,22 @@ class QmOpx(Tagger, PulseGen, LabradServer):
         # Sequence tracking variables to prevent redundant compiles of sequences
         self.program_id = None
         self.compiled_programs = {}
+        # Default retains the original single-program policy. Opt-in small cache.
+        self.compiled_cache_size = max(1, min(8, int(config.get("opx_compiled_cache_size", 1))))
+        self._loaded_sequence = ""
+        self._timing_logger = logging.getLogger("dioptric.opx.timing")
+        self._timing_logger.setLevel(logging.INFO)
+        self._timing_logger.propagate = False
+        if not self._timing_logger.handlers:
+            try:
+                folder = common.get_labrad_logging_folder()
+                folder.mkdir(parents=True, exist_ok=True)
+                handler = logging.FileHandler(folder / "QM_opx_timing.log")
+                handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+                self._timing_logger.addHandler(handler)
+            except OSError:
+                logging.exception("Could not open OPX timing log")
+                self._timing_logger.addHandler(logging.NullHandler())
 
         # Add sequence directory to path
         collection_mode = config["collection_mode"]
@@ -161,24 +177,46 @@ class QmOpx(Tagger, PulseGen, LabradServer):
         handled in the sequence build for the OPX
         """
 
+        start = time.perf_counter()
+        build_sec = compile_sec = 0.0
         self._halt()
-
-        # Just do nothing if the sequence has already been compiled previously
+        halt_sec = time.perf_counter() - start
         key = get_compiled_program_key(seq_file, seq_args_string, num_reps)
-        if key in self.compiled_programs:
-            program_id, seq_ret_vals = self.compiled_programs[key]
-        else:  # Compile and store for next time
-            seq, seq_ret_vals = self.get_seq(seq_file, seq_args_string, num_reps)
-            # These options allow for faster compiles at the expense of some extra memory usage
-            compiler_options = CompilerOptionArguments(
-                flags=["skip-loop-unrolling", "skip-loop-rolling"]
+        hit = key in self.compiled_programs
+        try:
+            if hit:
+                program_id, seq_ret_vals = self.compiled_programs.pop(key)
+                self.compiled_programs[key] = [program_id, seq_ret_vals]
+            else:
+                t = time.perf_counter()
+                try:
+                    seq, seq_ret_vals = self.get_seq(seq_file, seq_args_string, num_reps)
+                finally:
+                    build_sec = time.perf_counter() - t
+                compiler_options = CompilerOptionArguments(
+                    flags=["skip-loop-unrolling", "skip-loop-rolling"]
+                )
+                t = time.perf_counter()
+                try:
+                    program_id = self.opx.compile(seq, compiler_options=compiler_options)
+                finally:
+                    compile_sec = time.perf_counter() - t
+                self.compiled_programs[key] = [program_id, seq_ret_vals]
+                while len(self.compiled_programs) > self.compiled_cache_size:
+                    del self.compiled_programs[next(iter(self.compiled_programs))]
+            self.program_id = program_id
+            self._loaded_sequence = seq_file
+            return seq_ret_vals
+        except Exception:
+            self.program_id = None
+            self._loaded_sequence = ""
+            raise
+        finally:
+            self._timing_logger.info(
+                "load sequence=%s reps=%s cache_hit=%s halt_s=%.6f build_s=%.6f compile_s=%.6f total_s=%.6f",
+                seq_file, num_reps, hit, halt_sec, build_sec, compile_sec,
+                time.perf_counter() - start,
             )
-            program_id = self.opx.compile(seq, compiler_options=compiler_options)
-            self.compiled_programs.clear()  # MCC just store one program for now, the most recent
-            self.compiled_programs[key] = [program_id, seq_ret_vals]
-
-        self.program_id = program_id
-        return seq_ret_vals
 
         # Serialize to file for debugging
         # sourceFile = open('debug3.py', 'w')
@@ -194,8 +232,13 @@ class QmOpx(Tagger, PulseGen, LabradServer):
 
         if self.program_id is None:
             raise RuntimeError("No compiled OPX program loaded")
-        self.running_job = self.job_startup.start(self.program_id)
-        self.counter_index = 0
+        t = time.perf_counter()
+        try:
+            self.running_job = self.job_startup.start(self.program_id)
+            self.counter_index = 0
+        finally:
+            self._timing_logger.info("start sequence=%s elapsed_s=%.6f",
+                                     self._loaded_sequence, time.perf_counter() - t)
 
     @setting(15, digital_channels="*i", analog_channels="*i", analog_voltages="*v[]")
     def constant(self, c, digital_channels=[], analog_channels=[], analog_voltages=[]):
@@ -212,7 +255,7 @@ class QmOpx(Tagger, PulseGen, LabradServer):
     # fmt: on
         """
         Version of constant() with support for AC signals on the analog outputs.
-        Freqs in Hz
+        Frequencies in MHz (converted to Hz by constant_ac.py).
         """
 
         digital_channels = [int(el) for el in digital_channels]
@@ -259,6 +302,24 @@ class QmOpx(Tagger, PulseGen, LabradServer):
         self.running_job.resume()
         
         
+    @setting(19)
+    def resume_checked(self, c):
+        """Resume only after a confirmed pause, for host-stepped targeting."""
+        if self.running_job is None:
+            raise RuntimeError("No running OPX job")
+        deadline = time.monotonic() + 10.0
+        t = time.perf_counter()
+        try:
+            while time.monotonic() < deadline:
+                if self.running_job.is_paused():
+                    self.running_job.resume()
+                    return
+                time.sleep(0.01)
+            raise TimeoutError("OPX did not reach targeting pause")
+        finally:
+            self._timing_logger.info("resume sequence=%s elapsed_s=%.6f",
+                                     self._loaded_sequence, time.perf_counter() - t)
+
     @setting(31, input_stream_name="s", val="?")
     def insert_input_stream(self, c, input_stream_name, val):
         if isinstance(val, np.ndarray):
@@ -523,11 +584,20 @@ class QmOpx(Tagger, PulseGen, LabradServer):
         
     def _halt(self):
         # Retain the exact ID until termination is confirmed; no global queue clear.
-        if hasattr(self, "job_startup"):
-            self.job_startup.stop()
-        elif self.running_job is not None:
-            self.running_job.halt()
-        self.running_job = None
+        t = time.perf_counter()
+        had_job = self.running_job is not None or (
+            hasattr(self, "job_startup") and self.job_startup.job_id is not None
+        )
+        try:
+            if hasattr(self, "job_startup"):
+                self.job_startup.stop()
+            elif self.running_job is not None:
+                self.running_job.halt()
+            self.running_job = None
+        finally:
+            if had_job and hasattr(self, "_timing_logger"):
+                self._timing_logger.info("halt sequence=%s elapsed_s=%.6f",
+                                         self._loaded_sequence, time.perf_counter() - t)
 
 
 __server__ = QmOpx()

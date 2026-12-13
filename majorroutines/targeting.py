@@ -213,6 +213,45 @@ def _get_opti_virtual_laser_key(positioner):
     return laser_key
 
 
+def _read_counts_camera_batched(
+    camera, pulse_gen, seq_file, seq_args, num_reps, pixel_coords,
+    scan_vals, axis_write_fn=None, settle_s=0.0,
+):
+    """Compile/start once. Keep original per-position image averaging and counts."""
+    if len(scan_vals) == 0:
+        raise ValueError("Empty targeting scan")
+    counts = []
+    t = time.perf_counter()
+    pulse_gen.stream_load(seq_file, tb.encode_seq_args(seq_args), num_reps)
+    try:
+        camera.arm()
+        pulse_gen.stream_start()
+        for val in scan_vals:
+            if tb.safe_stop():
+                raise RuntimeError("Targeting scan stopped before completion")
+            if axis_write_fn is not None:
+                axis_write_fn(val)
+                if settle_s:
+                    time.sleep(settle_s)
+            pulse_gen.resume_checked()
+            images = []
+            for _ in range(num_reps):
+                if tb.safe_stop():
+                    raise RuntimeError("Targeting scan stopped before completion")
+                frame, _ = widefield.img_str_to_array(camera.read())
+                images.append(frame)
+            img_array = np.mean(images, axis=0)
+            counts.append(widefield.integrate_counts_from_adus(img_array, pixel_coords))
+    finally:
+        # No automatic replay after a job starts: frame association must remain exact.
+        try:
+            pulse_gen.halt()
+        finally:
+            camera.disarm()
+    print(f"Batched targeting: {len(counts)} positions in {time.perf_counter()-t:.2f} s")
+    return [np.array(counts, dtype=int), img_array]
+
+
 def _read_counts_camera_sequence(
     nv_sig: NVSig,
     positioner=None,
@@ -225,6 +264,9 @@ def _read_counts_camera_sequence(
     Z control from objective piezo, imaged onto a camera
     """
     # Basic setup
+    scan_start = time.perf_counter()
+    load_s = read_s = rep_s = move_s = 0.0
+    load_calls = 0
     pixel_coords = pos.get_nv_coords(nv_sig, CoordsKey.PIXEL)
     camera = tb.get_server_camera()
     pulse_gen = tb.get_server_pulse_gen()
@@ -266,9 +308,51 @@ def _read_counts_camera_sequence(
         seq_args = [pol_coords, ion_coords]
         seq_file_name = "optimize_ionization_laser_coords.py"
         num_reps = 50
+    # Opt-in until physical camera/trigger equivalence is checked. Stationary counts
+    # and all non-camera routines keep their original paths.
+    batch_axes = common.get_config_dict().get("opx_targeting_batch_axes", [])
+    if axis_ind is not None and (
+        ("z" if axis_ind == 2 else "green" if virtual_laser_key == VirtualLaserKey.IMAGING else "red")
+        in batch_axes
+    ):
+        if not hasattr(pulse_gen, "resume_checked"):
+            raise RuntimeError("Batched targeting requires the updated OPX server")
+        vals = list(scan_vals)
+        if not vals:
+            raise ValueError("Empty targeting scan")
+        write_fn = None
+        settle_s = 0.0
+        if axis_ind == 2:
+            write_fn = pos.get_positioner_write_fn(positioner, axis_ind)
+            if write_fn is None:
+                raise RuntimeError("No Z positioner write function")
+            settle_s = float(common.get_config_dict()["Positioning"]["Positioners"][positioner].get("delay", 0))*1e-9
+        if virtual_laser_key == VirtualLaserKey.IMAGING:
+            xs = [laser_coords[0]]*len(vals)
+            ys = [laser_coords[1]]*len(vals)
+            if axis_ind in (0, 1):
+                (xs if axis_ind == 0 else ys)[:] = vals
+            args = [imaging_readout, imaging_laser_name, xs, ys]
+            name = "simple_readout-targeting.py"
+        elif virtual_laser_key == VirtualLaserKey.ION and axis_ind in (0, 1):
+            xs = [ion_coords[0]]*len(vals)
+            ys = [ion_coords[1]]*len(vals)
+            (xs if axis_ind == 0 else ys)[:] = vals
+            args = [pol_coords, xs, ys]
+            name = "optimize_ionization_laser_coords-targeting.py"
+        else:
+            raise RuntimeError("Unsupported batched targeting scan")
+        return _read_counts_camera_batched(
+            camera, pulse_gen, name, args, num_reps, pixel_coords,
+            vals, write_fn, settle_s,
+        )
+
     if axis_ind is None or axis_ind == 2:
         seq_args_string = tb.encode_seq_args(seq_args)
+        t = time.perf_counter()
         pulse_gen.stream_load(seq_file_name, seq_args_string, num_reps)
+        load_s += time.perf_counter() - t
+        load_calls += 1
     # # For z the sequence is the same every time and z is moved manually
     if axis_ind == 2:
         axis_write_fn = pos.get_positioner_write_fn(positioner, axis_ind)
@@ -293,19 +377,29 @@ def _read_counts_camera_sequence(
                     seq_args[1][axis_ind] = val
                 seq_args_string = tb.encode_seq_args(seq_args)
 
+                t = time.perf_counter()
                 pulse_gen.stream_load(seq_file_name, seq_args_string, num_reps)
+                load_s += time.perf_counter() - t
+                load_calls += 1
             elif axis_ind == 2:
+                t = time.perf_counter()
                 axis_write_fn(val)
+                move_s += time.perf_counter() - t
 
         # Read the camera images
         img_array_list = []
 
         def rep_fn(rep_ind):
+            nonlocal read_s
+            t = time.perf_counter()
             img_str = camera.read()
+            read_s += time.perf_counter() - t
             sub_img_array, _ = widefield.img_str_to_array(img_str)
             img_array_list.append(sub_img_array)
 
+        t = time.perf_counter()
         widefield.rep_loop(num_reps, rep_fn)
+        rep_s += time.perf_counter() - t
 
         # Process the result
         img_array = np.mean(img_array_list, axis=0)
@@ -314,6 +408,13 @@ def _read_counts_camera_sequence(
 
     camera.disarm()
 
+    if axis_ind is not None:
+        print(
+            f"Targeting timing: axis={axis_ind}, positions={len(counts)}, "
+            f"loads={load_calls}, load={load_s:.3f}s, "
+            f"rep_loop={rep_s:.3f}s (camera_read={read_s:.3f}s), "
+            f"move={move_s:.3f}s, total={time.perf_counter()-scan_start:.3f}s"
+        )
     return [np.array(counts, dtype=int), img_array]
 
 

@@ -97,7 +97,7 @@ if __name__ == "__main__":
     kpl.init_kplotlib()
     # Load the image array (replace this with your own method for loading image data)
     data = dm.get_raw_data(
-        file_stem="2026_11_30-12_47_29-johnson-nv0_2026_10_02", load_npz=True
+        file_stem="2026_12_11-14_38_36-johnson-nv0_2026_10_02", load_npz=True
     )
     img_array = np.array(data["img_array"])
     fig, ax = plt.subplots()
@@ -106,9 +106,9 @@ if __name__ == "__main__":
     # List of initial peak yellow coordinates
     initial_peaks = np.array( 
         [
-            [ 33.852,  32.637],
-            [ 96.224, 275.617],
-            [274.527, 101.171],
+            [ 36.510,  42.453],
+            [104.532, 279.468],
+            [274.080, 104.339],
         ]
         )
     
@@ -120,7 +120,7 @@ if __name__ == "__main__":
     # Fit Gaussian to each peak
     optimized_coords = []
     for peak in initial_peaks:
-        coords, _ = fit_gaussian_2d_local(img_array, peak, size=2)
+        coords, _ = fit_gaussian_2d_local(img_array, peak, size=3)
         optimized_coords.append(coords)
 
     # Print optimized peak coordinates rounded to three digits

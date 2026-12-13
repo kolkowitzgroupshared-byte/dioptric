@@ -199,7 +199,7 @@ def circles():
 def calibration_triangle():
     # Define parameters for the equilateral triangle
     center = (720, 530)  # Center of the triangle
-    side_length = 140  # Length of each side of the triangle
+    side_length = 137  # Length of each side of the triangle
 
     # Calculate the coordinates of the three vertices of the equilateral triangle
     theta = np.linspace(0, 2 * np.pi, 4)[:-1]  # Exclude the last point to avoid overlap
