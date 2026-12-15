@@ -85,9 +85,9 @@ calibration_coords_thorcam = [
 ]
 
 calibration_coords_nuvu = [
-    [ 36.510,  42.453],
-    [104.532, 279.468],
-    [274.080, 104.339],
+    [ 36.913,  42.851],
+    [105.568, 279.976],
+    [274.920, 104.935],
 ]
 
 # endregion
@@ -213,10 +213,11 @@ config |= {
                 "physical_name": "sig_gen_STAN_sg394_1",
                 "uwave_power": 11.0,
                 # "frequency": 2.79163, #2.7924,  # 2.79151 with the resonator
-                "frequency": 2.830699, #2.7924,
-                "rabi_period": 192, #184 ## loop iq
-                "pi_pulse": 92, #96, ## loop iq
-                "pi_on_2_pulse": 44,#48, ## loop iq
+                # "frequency": 2.830699, #2.7924,
+                "frequency": 2.7886,
+                "rabi_period": 134,
+                "pi_pulse": 76,
+                "pi_on_2_pulse": 40,
                 # "rabi_period": 180, ## loop
                 # "pi_pulse": 88, ## loop
                 # "pi_on_2_pulse": 44, ## loop

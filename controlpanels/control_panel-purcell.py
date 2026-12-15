@@ -1290,12 +1290,12 @@ def do_rqs_high_order_correlation(
         
 def do_rabi(nv_list):
     min_tau = 16
-    max_tau = 480 + min_tau
+    max_tau = 360 + min_tau
     num_steps = 31
     num_reps = 10
     num_runs = 100
     uwave_ind_list = [1]
-    for _ in range(3):
+    for _ in range(1):
         rabi.main(nv_list, num_steps, num_reps, num_runs, min_tau, max_tau, uwave_ind_list)
         
 
@@ -2143,9 +2143,15 @@ def scan_equilateral_triangle(nv_sig, center_coord=(0, 0), radius=0.2):
         do_scanning_image_sample(nv_sig)
 
 def do_spin_echo_tone(nv_list):
-    amps_v = np.linspace(0, 0.5, 11).tolist()
+    amps_v = np.linspace(0, 0.2,21).tolist()
     spin_echo_tone.main(nv_list, num_reps=10, num_runs=100, amps_v=amps_v,
                         freq_hz=16.7e3, attenuation_db=None)
+    
+def do_spin_echo_tone_low(nv_list):
+    amps_v = np.linspace(0, 0.05,16).tolist()
+    spin_echo_tone.main(nv_list, num_reps=10, num_runs=100, amps_v=amps_v,
+                        freq_hz=16.7e3, attenuation_db=None)    
+    
 def do_xy_tone(nv_list):
     amps_v = np.linspace(0, 0.5, 21).tolist()
     xy_tone.main(
@@ -2217,6 +2223,42 @@ def do_rqs_16k7(nv_list, test=False, quick=True):
             rqs.main(nv_list, 1, 1, bundle_dir, rows=block.tolist(), phase_cycled=True,
                      tones=tones, phase_locked=True)
 
+def do_rqs_optimized_single(nv_list, **kwargs):
+    """16.7 kHz, 0.1 V, 30 us. Default: dry run."""
+    from majorroutines.widefield import rqs_optimized_tones
+    return rqs_optimized_tones.run(nv_list, "single", **kwargs)
+
+
+def do_rqs_optimized_multitone(nv_list, **kwargs):
+    """Five-frequency library, 60/100/140 kHz injected, 0.1 V each, 50 us."""
+    from majorroutines.widefield import rqs_optimized_tones
+    return rqs_optimized_tones.run(nv_list, "multi", **kwargs)
+
+
+def do_rqs_optimized_fallback(nv_list, **kwargs):
+    """16.7 kHz, 0.02 V, 59.88 us."""
+    from majorroutines.widefield import rqs_optimized_tones
+    return rqs_optimized_tones.run(nv_list, "fallback", **kwargs)
+
+
+def do_rqs_centered_single(nv_list, **kwargs):
+    """Harvard DC-centered RQS, 16.7 kHz, 0.06 V, 59.88 us."""
+    from majorroutines.widefield import rqs_optimized_tones
+    return rqs_optimized_tones.run(nv_list, "centered_single", **kwargs)
+
+
+def do_rqs_centered_multitone(nv_list, **kwargs):
+    """Harvard DC-centered RQS, 60/100/140 kHz, 0.1 V each, 50 us."""
+    from majorroutines.widefield import rqs_optimized_tones
+    return rqs_optimized_tones.run(nv_list, "centered_multi", **kwargs)
+
+
+def do_rqs_centered_fallback(nv_list, **kwargs):
+    """Harvard DC-centered RQS, 16.7 kHz, 0.04 V, 59.88 us."""
+    from majorroutines.widefield import rqs_optimized_tones
+    return rqs_optimized_tones.run(nv_list, "centered_fallback", **kwargs)
+
+
 def do_pi_pair_check(nv_list):
     gaps = (100, 1000, 10000, 30000)  # ns between the two pi pulses
     pi_pair_check.main(nv_list, num_reps=10, num_runs=20, gaps_ns=gaps, iq_phase=0)     # IQ, as RQS and XY
@@ -2280,7 +2322,7 @@ if __name__ == "__main__":
     magnet_angle = 90
     date_str = "2026_10_02"
     sample_coords = [-0.8, -0.8]
-    z_coord = 0.2  
+    z_coord = 0.5  
     
     config = common.get_config_dict()
     file_path = config["SpatialCalibrations"]["active_nv_coords_path"]
@@ -2375,16 +2417,16 @@ if __name__ == "__main__":
     ]
     
     scc_amp_data = dm.get_raw_data(
-        file_stem="2026_10_28-22_38_36-optimal_scc_parameters_robust",
+        file_stem="2026_12_13-23_19_32-optimal_scc_parameters_robust",
         load_npz=True,
     )
 
     # AOD amplitude multiplier
-    # scc_amp_dict = scc_amp_data["optimal_values"]
-    # scc_amp_list = [
-    #     round(scc_amp_dict.get(i, scc_amp_dict.get(str(i))), 4)
-    #     for i in range(len(scc_amp_dict))
-    # ]
+    scc_amp_dict = scc_amp_data["optimal_values"]
+    scc_amp_list = [
+        round(scc_amp_dict.get(i, scc_amp_dict.get(str(i))), 4)
+        for i in range(len(scc_amp_dict))
+    ]
 
     # Put optimized durations back at the original NV indices
     # for local_ind, nv_ind in enumerate(selected_inds):
@@ -2393,19 +2435,19 @@ if __name__ == "__main__":
     #         scc_amp_list[nv_ind] = round(float(val), 4)
     # print("SCC amps", scc_amp_list)
             
-    # -------------------------------------------
-    # durations
-    # -------------------------------------------
-    scc_dur_data = dm.get_raw_data(
-        file_stem="2026_10_29-12_33_35-optimal_scc_parameters_robust",
-        load_npz=True,
-    )
-    scc_dur_dict = scc_dur_data["optimal_values"]
-    # Full list for all NVs
-    scc_duration_list =[
-        round(scc_dur_dict.get(i, scc_dur_dict.get(str(i))), 4)
-        for i in range(len(scc_dur_dict))
-    ]
+    # # -------------------------------------------
+    # # durations
+    # # -------------------------------------------
+    # scc_dur_data = dm.get_raw_data(
+    #     file_stem="2026_10_29-12_33_35-optimal_scc_parameters_robust",
+    #     load_npz=True,
+    # )
+    # scc_dur_dict = scc_dur_data["optimal_values"]
+    # # Full list for all NVs
+    # scc_duration_list =[
+    #     round(scc_dur_dict.get(i, scc_dur_dict.get(str(i))), 4)
+    #     for i in range(len(scc_dur_dict))
+    # ]
     
     pol_duration_list = [1000] * num_nvs
     scc_duration_list = [88] * num_nvs
@@ -2442,7 +2484,7 @@ if __name__ == "__main__":
     nv_list[0].representative = True
     repr_nv_sig = widefield.get_repr_nv_sig(nv_list)
     nv_sig = widefield.get_repr_nv_sig(nv_list)
-    nv_sig.expected_counts = 960
+    nv_sig.expected_counts = 1000
     # nv_list = nv_list[::-1]  # flipping the order of NVs
     # nv_list = nv_list[:100]
     print(f"length of NVs list:{len(nv_list)}")
@@ -2594,7 +2636,6 @@ if __name__ == "__main__":
         # do_crosstalk_check(nv_sig)
         # do_spin_pol_check(nv_sig)
         
-
         # do_calibrate_green_red_delay()
         # do_spin_echo_phase_scan_test(nv_list)  # for iq mod test
         # evol_time_list = [18000, 19600, 21000]
@@ -2610,7 +2651,7 @@ if __name__ == "__main__":
         # do_bootstrapped_pulse_error_tomography(nv_list)
         # do_arbitrary_gate_virtual_z(nv_list)
         # do_arbitrary_gate_virtual_z_z_only(nv_list)
-        # do_arbitrary_gate_projection(nv_list)
+        # do_arbitrary_gate_projection(nv_list)s
         # do_rqs_c13(nv_list)
         # do_rqs_c13_random_x(nv_list)
         # do_rqs_c13_bath(nv_list)
@@ -2661,8 +2702,15 @@ if __name__ == "__main__":
         
         # do_xy4_no_tone(nv_list)
         # do_spin_echo_tone(nv_list)
-
+        # do_spin_echo_tone_low(nv_list)
         # do_xy4_tone_series(nv_list)
+        
+        # do_rqs_optimized_single(nv_list, test=True, execute=True, field_off=False)
+        # do_rqs_optimized_multitone(nv_list, test=True, execute=True)
+        # do_rqs_optimized_single(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)
+        # do_rqs_optimized_multitone(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)
+        do_rqs_centered_single(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)
+        do_rqs_centered_multitone(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)        
         
         # do_check_camera_temp(tolerance_c=1.0, timeout_min=5)
         # for experiment in (do_xy_tone, do_spin_echo_tone):

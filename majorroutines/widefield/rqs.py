@@ -208,7 +208,11 @@ def main(nv_list, num_reps, num_runs, bundle_dir, rows=None, phase_cycled=True, 
     repr_nv_sig = widefield.get_repr_nv_sig(nv_list)
     repr_nv_name = repr_nv_sig.name
     file_path = dm.get_file_path(__file__, timestamp, repr_nv_name)
+    # save_raw_data replaces compressed arrays with filename strings in place.
+    # Retain the numeric counts for callers doing post-acquisition validation.
+    photon_counts = raw_data["counts"]
     dm.save_raw_data(raw_data, file_path)
+    raw_data["counts"] = photon_counts
 
     ### Clean up and return
     tb.reset_cfm()
