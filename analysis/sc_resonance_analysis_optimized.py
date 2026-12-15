@@ -2083,6 +2083,6 @@ if __name__ == "__main__":
     # new set of NVs after remounting the sample 
     file_ids = ["2026_12_11-10_29_54-johnson-nv0_2026_10_02"]
 
-    file_ids = ["2026_12_12-03_54_48-johnson-nv0_2026_10_02"]
+    file_ids = ["2026_12_14-11_47_19-johnson-nv0_2026_10_02"]
     # Run analysis using the final active file_ids assignment above.
     analyze(file_ids)

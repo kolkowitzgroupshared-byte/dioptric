@@ -45,6 +45,9 @@ from utils import widefield
 # FILE_STEM = "2026_10_28-16_21_53-johnson-nv0_2026_10_02" #duration
 # FILE_STEM = "2026_10_28-22_26_12-johnson-nv0_2026_10_02" #amp
 FILE_STEM = "2026_10_29-02_38_41-johnson-nv0_2026_10_02" #duration
+FILE_STEM = "2026_12_13-18_10_05-johnson-nv0_2026_10_02" #amp
+FILE_STEM = "2026_12_14-02_28_40-johnson-nv0_2026_10_02" #duration
+
 
 MODE = "duration"      # "amplitude" or "duration"
 
