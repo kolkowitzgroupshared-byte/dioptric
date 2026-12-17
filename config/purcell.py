@@ -37,14 +37,14 @@ calibration_coords_pixel = [
     [289.235, 186.348],
 ]
 calibration_coords_green = [
-    [118.527, 122.362],
-    [93.857, 75.537],
-    [77.992, 90.287],
+    [118.486, 122.37],
+    [93.858, 75.49],
+    [77.954, 90.204],
 ]
 calibration_coords_red = [
-    [83.916, 88.12],
-    [64.168, 49.434],
-    [51.034, 61.141],
+    [83.882, 88.126],
+    [64.169, 49.395],
+    [51.004, 61.072],
 ]
 
 # Create the dictionaries using the provided lists
@@ -85,9 +85,9 @@ calibration_coords_thorcam = [
 ]
 
 calibration_coords_nuvu = [
-    [ 36.913,  42.851],
-    [105.568, 279.976],
-    [274.920, 104.935],
+    [ 36.992, 42.953],
+    [105.321, 279.456],
+    [274.554, 104.380],
 ]
 
 # endregion
@@ -162,9 +162,10 @@ config |= {
     ###
     "SpatialCalibrations": {
         "active_nv_coords_path": (
-            "slmsuite/nv_blob_detection/nv_blob_292nvs_reordered.npz"
+            # "slmsuite/nv_blob_detection/nv_blob_292nvs_reordered.npz"
             # "slmsuite/nv_blob_detection/nv_blob_300nvs_reordered.npz"
             # "slmsuite/nv_blob_detection/nv_blob_119nvs_reordered.npz"
+            "slmsuite/nv_blob_detection/nv_blob_88nvs_reordered.npz" ## single orientation
         ),
         
         ### SLM / ThorCam / Nuvu calibration files
@@ -1073,7 +1074,8 @@ opx_config = {
         # Yellow AOM
         "yellow_imaging": {"type": "constant", "sample": 0.35},
         # "yellow_charge_readout": {"type": "constant", "sample": 0.2932}, ##119NVs
-        "yellow_charge_readout": {"type": "constant", "sample": 0.3914}, ##293NVs
+        # "yellow_charge_readout": {"type": "constant", "sample": 0.3914}, ##293NVs
+        "yellow_charge_readout": {"type": "constant", "sample": 0.2589}, ##293NVs
         "yellow_spin_pol": {"type": "constant", "sample": 0.38},
         "yellow_shelving": {"type": "constant", "sample": 0.20},
         # Other

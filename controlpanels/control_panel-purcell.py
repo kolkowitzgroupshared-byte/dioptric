@@ -2247,6 +2247,21 @@ def do_rqs_centered_single(nv_list, **kwargs):
     return rqs_optimized_tones.run(nv_list, "centered_single", **kwargs)
 
 
+def do_rqs_single_tone_v2(nv_list, **kwargs):
+    """64 paired X/Y masks, averaging ladder. Default dry-run."""
+    from majorroutines.widefield import rqs_single_tone_v2
+    return rqs_single_tone_v2.run(nv_list, **kwargs)
+
+def do_rqs_single_tone_phase_sweep(nv_list, **kwargs):
+    """Same paired masks at RF phases 0, 90, 180, 270 deg. Default dry-run."""
+    from majorroutines.widefield import rqs_single_tone_v2
+    return rqs_single_tone_v2.phase_sweep(nv_list, **kwargs)
+
+def do_rqs_single_tone_signed_echo(nv_list, **kwargs):
+    """Signed IQ Hahn echo using the RQS preparation/readout axes. Default dry-run."""
+    from majorroutines.widefield import rqs_single_tone_v2
+    return rqs_single_tone_v2.signed_echo(nv_list, **kwargs)
+
 def do_rqs_centered_multitone(nv_list, **kwargs):
     """Harvard DC-centered RQS, 60/100/140 kHz, 0.1 V each, 50 us."""
     from majorroutines.widefield import rqs_optimized_tones
@@ -2363,16 +2378,16 @@ if __name__ == "__main__":
     #     [289.235, 186.348],
     # ]
     # green_coords_list = [
-    #     [102.013, 101.38],
-    #     [118.527, 122.362],
-    #     [93.857, 75.537],
-    #     [77.992, 90.287],
+    #     [101.978, 101.355],
+    #     [118.486, 122.37],
+    #     [93.858, 75.49],
+    #     [77.954, 90.204],
     # ]
     # red_coords_list = [
-    #     [70.596, 70.674],
-    #     [83.916, 88.12],
-    #     [64.168, 49.434],
-    #     [51.034, 61.141],
+    #     [70.568, 70.653],
+    #     [83.882, 88.126],
+    #     [64.169, 49.395],
+    #     [51.004, 61.072],
     # ]
     # -------------------------------------------
     # num_nvs
@@ -2484,7 +2499,7 @@ if __name__ == "__main__":
     nv_list[0].representative = True
     repr_nv_sig = widefield.get_repr_nv_sig(nv_list)
     nv_sig = widefield.get_repr_nv_sig(nv_list)
-    nv_sig.expected_counts = 1000
+    nv_sig.expected_counts = 960
     # nv_list = nv_list[::-1]  # flipping the order of NVs
     # nv_list = nv_list[:100]
     print(f"length of NVs list:{len(nv_list)}")
@@ -2628,7 +2643,7 @@ if __name__ == "__main__":
         # do_check_readout_fidelity(nv_list)
         # do_optimize_aod_access_time(nv_list)
 
-        # do_scc_snr_check(nv_list)
+        do_scc_snr_check(nv_list)
         # optimize_scc_amp_and_duration(nv_list)
         # do_optimize_scc_duration(nv_list)
         # do_optimize_scc_amp(nv_list)
@@ -2709,8 +2724,12 @@ if __name__ == "__main__":
         # do_rqs_optimized_multitone(nv_list, test=True, execute=True)
         # do_rqs_optimized_single(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)
         # do_rqs_optimized_multitone(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)
-        do_rqs_centered_single(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)
-        do_rqs_centered_multitone(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)        
+        # do_rqs_centered_single(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)
+        # do_rqs_centered_multitone(nv_list, execute=True, num_reps=2, num_runs=2, max_shots_per_block=150)        
+        
+        # do_rqs_single_tone_signed_echo(nv_list, execute=True)
+        # do_rqs_single_tone_v2(nv_list, execute=True)
+        # do_rqs_single_tone_phase_sweep(nv_list, execute=True)
         
         # do_check_camera_temp(tolerance_c=1.0, timeout_min=5)
         # for experiment in (do_xy_tone, do_spin_echo_tone):

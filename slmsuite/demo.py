@@ -22,10 +22,10 @@ M = cv2.getAffineTransform(
 # New pixel coordinate for which we want to find the corresponding red coordinate
 new_pixel_coord = np.array(
 [       
-[102.013, 101.38],
-[118.527, 122.362],
-[93.857, 75.537],
-[77.992, 90.287],
+[101.978, 101.355],
+[118.486, 122.37],
+[93.858, 75.49],
+[77.954, 90.204],
 ],
     dtype=np.float32,
 )
