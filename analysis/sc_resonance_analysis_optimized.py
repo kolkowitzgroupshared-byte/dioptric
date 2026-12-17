@@ -41,7 +41,7 @@ from joblib import Parallel, delayed, parallel_backend
 from matplotlib.backends.backend_pdf import PdfPages
 from scipy.optimize import least_squares
 
-from majorroutines.pulsed_resonance import norm_voigt
+
 from utils import data_manager as dm
 from utils import kplotlib as kpl
 from utils import widefield
@@ -56,18 +56,30 @@ FIT_VERBOSE = 5
 FIT_CACHE = True
 
 # Bump this whenever the fitter changes so stale cached fits are not reused.
-FIT_CACHE_VERSION = "multistart_free_voigt_v2_minwidth4"
+FIT_CACHE_VERSION = "paired_voigt_v6"
 
 # Conservative multi-start settings. Frequencies below are specified in MHz
 # and automatically converted when the dataset frequency axis is in GHz.
 FIT_WIDTH_STARTS_MHZ = (5.0, 8.0, 12.0)
-FIT_MIN_WIDTH_MHZ = 4.0
+FIT_MIN_WIDTH_MHZ = 2.5
+# Blind model-order selection: no imposed resonance frequencies or peak count.
+FIT_BIC_EXTRA = 2.0
+FIT_PEAK_STARTS = 4
+FIT_PAIR_MIDPOINT_TOL_MHZ = 8.0
+FIT_SECOND_PAIR_MIN_SIGMA = 2.0
+FIT_LOW_REFERENCE_EXPLORATORY = True
+SHOW_ORIENTATION_GUIDES = False
 FIT_MAX_WIDTH_MHZ = 30.0
 FIT_SMOOTH_POINTS = 3
 
-# Dense-curve guard: a candidate that shoots far above/below the measured
-# population receives a large penalty instead of winning on chi-square alone.
-FIT_SPIKE_ALLOWANCE = 1.0
+# Dense-curve guard: reject candidates with large unmeasured overshoot.
+FIT_SPIKE_ALLOWANCE = 0.25
+FIT_DENSE_POINTS_MIN = 2001
+FIT_MIN_REF_CONTRAST = 0.03
+FIT_MIN_REF_SIGMA = 0.0
+# Reference quality controls trusted fitting, not visibility of measured traces.
+PLOT_ALL_MEASURED_NVS = True
+DISPLAY_REF_FLOOR = 0.03
 
 # Plot switches
 SAVE_PNG = True
@@ -174,6 +186,17 @@ def resolve_filtered_indices(num_nvs):
 # FIT MODEL
 # ============================================================================
 
+def norm_voigt(freq, g_width, l_width, center):
+    """Peak-normalized Voigt; all four frequency quantities use the SAME units.
+    The shared pulsed_resonance helper expects MHz widths with GHz centers,
+    whereas this fitter stores widths in native axis units already.
+    """
+    # Import inside the worker: scipy ufuncs must not be serialized from __main__
+    # by loky/cloudpickle when this script is launched directly on Windows.
+    from scipy.special import voigt_profile
+    return voigt_profile(np.asarray(freq, float) - center, g_width, l_width) / voigt_profile(0.0, g_width, l_width)
+
+
 def two_voigt(freq, amp1, amp2, center1, center2, width, bg_offset):
     """Two equal-width normalized Voigt peaks plus a constant background."""
     freq = np.asarray(freq, dtype=float)
@@ -209,327 +232,132 @@ def _frequency_units_and_width_guess(freqs):
     return "MHz", 5.0     # ~2870 -> MHz
 
 
+def multi_voigt(freq, baseline, peaks):
+    """Positive, independently broadened peaks in native axis units."""
+    freq = np.asarray(freq, dtype=float)
+    result = np.full(freq.shape, baseline, dtype=float)
+    for amp, center, width in np.asarray(peaks, dtype=float).reshape(-1, 3):
+        result += amp * norm_voigt(freq, width, width, center)
+    return result
+
+
 def fit_one_nv(nv_idx, freqs, avg_counts, avg_counts_ste, freqs_dense):
-    """
-    Conservative multi-start two-Voigt fit.
-
-    This intentionally stays close to the original fitting strategy that works
-    reasonably well for these wide-field ESR data:
-
-      * one initial resonance from each half of the scan
-      * the same free two-Voigt model used previously
-      * ordinary weighted least squares (no robust-loss reshaping)
-      * several linewidth starts (2, 5, 10 MHz by default)
-      * raw and lightly smoothed peak-position starts
-      * only mild linewidth bounds (0.2--30 MHz by default)
-      * choose the best solution by weighted chi-square, with a penalty for
-        unphysical narrow/tall dense-curve spikes between sampled points
-
-    The fit centers are NOT forced to the known orientation frequencies.
-    Orientation classification remains a downstream analysis step.
-    """
-
-    freq_arr = np.asarray(freqs, dtype=float)
-    y_full = np.asarray(avg_counts[nv_idx], dtype=float)
-    sigma_full = _safe_sigma(avg_counts_ste[nv_idx])
-
-    finite = (
-        np.isfinite(freq_arr)
-        & np.isfinite(y_full)
-        & np.isfinite(sigma_full)
-    )
-
-    if np.count_nonzero(finite) < 8:
-        return {
-            "nv_idx": nv_idx,
-            "success": False,
-            "message": "too few finite points",
-            "popt": np.full(6, np.nan),
-            "fit_dense": np.full_like(freqs_dense, np.nan, dtype=float),
-            "fit_at_data": np.full_like(freq_arr, np.nan, dtype=float),
-            "chi2": np.nan,
-            "red_chi2": np.nan,
-            "rms_resid": np.nan,
-            "nfev": 0,
-        }
-
-    # Fit only finite samples, but evaluate/store the model on the full axis.
-    f = freq_arr[finite]
-    y = y_full[finite]
-    sigma = sigma_full[finite]
-
-    fmin = float(np.nanmin(f))
-    fmax = float(np.nanmax(f))
-    fmid = 0.5 * (fmin + fmax)
-
-    finite_y = y[np.isfinite(y)]
-    ymin = float(np.nanmin(finite_y))
-    ymax = float(np.nanmax(finite_y))
-    yspan = max(ymax - ymin, 1e-6)
-
-    # Infer GHz-like versus MHz-like axis and convert user settings.
-    units, _ = _frequency_units_and_width_guess(f)
-    if units == "GHz":
-        width_starts = [v / 1000.0 for v in FIT_WIDTH_STARTS_MHZ]
-        min_width = FIT_MIN_WIDTH_MHZ / 1000.0
-        max_width = FIT_MAX_WIDTH_MHZ / 1000.0
-    else:
-        width_starts = list(FIT_WIDTH_STARTS_MHZ)
-        min_width = float(FIT_MIN_WIDTH_MHZ)
-        max_width = float(FIT_MAX_WIDTH_MHZ)
-
-    scan_span = fmax - fmin
-    max_width = min(max_width, max(scan_span / 2.0, min_width * 1.01))
-
-    # ---------------------------------------------------------------------
-    # Center starts: original raw maxima + lightly smoothed maxima.
-    # ---------------------------------------------------------------------
-    mid_ind = max(1, len(f) // 2)
-
-    try:
-        raw_low_ind = int(np.nanargmax(y[:mid_ind]))
-        raw_high_ind = int(np.nanargmax(y[mid_ind:])) + mid_ind
-    except ValueError:
-        raw_low_ind = 0
-        raw_high_ind = len(f) - 1
-
-    center_starts = [
-        (float(f[raw_low_ind]), float(f[raw_high_ind]))
-    ]
-
-    # Light smoothing is ONLY for initialization; fitting still uses raw data.
-    smooth_points = int(max(1, FIT_SMOOTH_POINTS))
-    if smooth_points > 1 and len(y) >= smooth_points:
-        kernel = np.ones(smooth_points, dtype=float) / smooth_points
-        pad_left = smooth_points // 2
-        pad_right = smooth_points - 1 - pad_left
-        y_pad = np.pad(y, (pad_left, pad_right), mode="edge")
-        y_smooth = np.convolve(y_pad, kernel, mode="valid")
-
-        try:
-            sm_low_ind = int(np.nanargmax(y_smooth[:mid_ind]))
-            sm_high_ind = int(np.nanargmax(y_smooth[mid_ind:])) + mid_ind
-            center_starts.append(
-                (float(f[sm_low_ind]), float(f[sm_high_ind]))
-            )
-        except ValueError:
-            pass
-
-    # Remove duplicate start pairs while preserving order.
-    unique_center_starts = []
-    for pair in center_starts:
-        if pair not in unique_center_starts:
-            unique_center_starts.append(pair)
-
-    # A low percentile is less sensitive to one downward outlier than min(y).
-    baseline_guess = float(np.nanpercentile(y, 20.0))
-
-    # Keep one resonance in each half of the scan. This matches the acquisition
-    # geometry and prevents both free peaks from collapsing onto the same noise
-    # feature, while still allowing each center to move freely within its half.
-    margin = max(scan_span * 1e-10, 1e-12)
-    lower = np.array(
-        [
-            0.0,
-            0.0,
-            fmin,
-            fmid + margin,
-            min_width,
-            ymin - yspan,
-        ],
-        dtype=float,
-    )
-    upper = np.array(
-        [
-            np.inf,
-            np.inf,
-            fmid - margin,
-            fmax,
-            max_width,
-            ymax + yspan,
-        ],
-        dtype=float,
-    )
-
-    # In the unlikely case that the finite-point axis is too short/odd for the
-    # strict half split, fall back to full-scan center bounds.
-    if lower[2] >= upper[2] or lower[3] >= upper[3]:
-        lower[2] = fmin
-        lower[3] = fmin
-        upper[2] = fmax
-        upper[3] = fmax
-
-    best = None
-    best_rank_score = np.inf
-    best_chi2 = np.inf
-    best_clean = False
-
-    # ---------------------------------------------------------------------
-    # Multi-start over center and linewidth guesses.
-    # ---------------------------------------------------------------------
-    for low_guess, high_guess in unique_center_starts:
-        for width_guess in width_starts:
-            width_guess = float(np.clip(width_guess, min_width, max_width))
-
-            # norm_voigt is area-normalized. Convert a desired measured peak
-            # height to an area-like coefficient for a sensible p0.
-            desired_height = max(0.35 * yspan, 1e-5)
-
-            try:
-                n1 = float(
-                    norm_voigt(
-                        np.array([low_guess]),
-                        width_guess,
-                        width_guess,
-                        low_guess,
-                    )[0]
-                )
-                n2 = float(
-                    norm_voigt(
-                        np.array([high_guess]),
-                        width_guess,
-                        width_guess,
-                        high_guess,
-                    )[0]
-                )
-            except Exception:
-                n1 = np.nan
-                n2 = np.nan
-
-            amp1_guess = (
-                desired_height / n1
-                if np.isfinite(n1) and n1 > 0
-                else desired_height * max(width_guess, 1e-12)
-            )
-            amp2_guess = (
-                desired_height / n2
-                if np.isfinite(n2) and n2 > 0
-                else desired_height * max(width_guess, 1e-12)
-            )
-
-            p0 = np.array(
-                [
-                    amp1_guess,
-                    amp2_guess,
-                    low_guess,
-                    high_guess,
-                    width_guess,
-                    baseline_guess,
-                ],
-                dtype=float,
-            )
-
-            # Ensure the starting point is strictly within finite bounds.
-            p0 = np.maximum(p0, lower + 1e-12)
-            finite_upper = np.isfinite(upper)
-            p0[finite_upper] = np.minimum(
-                p0[finite_upper], upper[finite_upper] - 1e-12
-            )
-
-            try:
-                result = least_squares(
-                    residuals_fn,
-                    p0,
-                    args=(f, y, sigma),
-                    bounds=(lower, upper),
-                    method="trf",
-                    max_nfev=20000,
-                )
-            except Exception:
-                continue
-
-            if not np.all(np.isfinite(result.x)):
-                continue
-
-            popt_test = np.asarray(result.x, dtype=float)
-            fit_test = two_voigt(f, *popt_test)
-            dense_test = two_voigt(freqs_dense, *popt_test)
-
-            if not (
-                np.all(np.isfinite(fit_test))
-                and np.all(np.isfinite(dense_test))
-            ):
-                continue
-
-            weighted = (y - fit_test) / sigma
-            chi2 = float(np.nansum(weighted**2))
-
-            # -------------------------------------------------------------
-            # Dense-curve spike penalty.
-            # -------------------------------------------------------------
-            # A very narrow normalized Voigt can hide a huge peak between the
-            # sampled frequency points. Rather than imposing a large minimum
-            # linewidth, penalize only the actual unmeasured overshoot.
-            dense_min = float(np.nanmin(dense_test))
-            dense_max = float(np.nanmax(dense_test))
-
-            allowed_low = ymin - FIT_SPIKE_ALLOWANCE * yspan
-            allowed_high = ymax + FIT_SPIKE_ALLOWANCE * yspan
-
-            excess_high = max(0.0, dense_max - allowed_high) / yspan
-            excess_low = max(0.0, allowed_low - dense_min) / yspan
-            spike_penalty = 1.0e4 * (excess_high**2 + excess_low**2)
-
-            rank_score = chi2 + spike_penalty
-            clean = spike_penalty == 0.0
-
-            if rank_score < best_rank_score:
-                best_rank_score = rank_score
-                best_chi2 = chi2
-                best = result
-                best_clean = clean
-
-    if best is None:
-        return {
-            "nv_idx": nv_idx,
-            "success": False,
-            "message": "all multistart candidates failed",
-            "popt": np.full(6, np.nan),
-            "fit_dense": np.full_like(freqs_dense, np.nan, dtype=float),
-            "fit_at_data": np.full_like(freq_arr, np.nan, dtype=float),
-            "chi2": np.nan,
-            "red_chi2": np.nan,
-            "rms_resid": np.nan,
-            "nfev": 0,
-        }
-
-    popt = np.asarray(best.x, dtype=float)
-
-    # Always store f1 <= f2 for cleaner downstream plots/CSV output.
-    if popt[2] > popt[3]:
-        popt[[0, 1]] = popt[[1, 0]]
-        popt[[2, 3]] = popt[[3, 2]]
-
-    fit_at_data = two_voigt(freq_arr, *popt)
-    fit_dense = two_voigt(freqs_dense, *popt)
-
-    residual = y_full - fit_at_data
-    weighted_full = residual[finite] / sigma_full[finite]
-    chi2 = float(np.nansum(weighted_full**2))
-    dof = max(1, np.count_nonzero(finite) - len(popt))
-    red_chi2 = chi2 / dof
-    rms_resid = float(np.sqrt(np.nanmean(residual[finite] ** 2)))
-
-    width = float(popt[4])
-    width_mhz = width * 1000.0 if units == "GHz" else width
-
-    message = (
-        f"{best.message}; multistart; width={width_mhz:.3f} MHz; "
-        f"dense_guard={'clean' if best_clean else 'penalized'}"
-    )
-
-    return {
-        "nv_idx": nv_idx,
-        "success": bool(best.success),
-        "message": message,
-        "popt": popt,
-        "fit_dense": fit_dense,
-        "fit_at_data": fit_at_data,
-        "chi2": chi2,
-        "red_chi2": red_chi2,
-        "rms_resid": rms_resid,
-        "nfev": int(best.nfev),
-    }
+    """One free doublet, optionally two nested doublets. No fixed peak centers."""
+    from scipy.special import voigt_profile
+    ffull=np.asarray(freqs,float);yfull=np.asarray(avg_counts[nv_idx],float)
+    efull=_safe_sigma(avg_counts_ste[nv_idx])
+    valid=np.isfinite(ffull)&np.isfinite(yfull)&np.isfinite(efull)
+    def empty(message):
+        return dict(nv_idx=nv_idx,success=False,message=message,popt=np.full(6,np.nan),
+                    peaks=np.empty((0,3)),baseline=np.nan,bic=np.nan,n_peaks=0,
+                    pair_ids=np.empty(0,int),pair_supported=False,
+                    fit_dense=np.full_like(freqs_dense,np.nan,dtype=float),
+                    fit_at_data=np.full_like(ffull,np.nan),chi2=np.nan,
+                    red_chi2=np.nan,rms_resid=np.nan,nfev=0)
+    if valid.sum()<8:return empty("too few finite samples")
+    order=np.argsort(ffull[valid]);f=ffull[valid][order]
+    y=yfull[valid][order];e=efull[valid][order]
+    scale=1000. if _frequency_units_and_width_guess(f)[0]=="GHz" else 1.
+    origin=f[0];x=(f-origin)*scale;span=x[-1];mid=span/2
+    spacing=np.diff(np.unique(x))
+    if not spacing.size:return empty("invalid frequency axis")
+    step=float(np.median(spacing));wmin=max(FIT_MIN_WIDTH_MHZ,.2*step)
+    wmax=min(FIT_MAX_WIDTH_MHZ,span/2)
+    if wmax<=wmin:return empty("scan cannot resolve width")
+    ymin,ymax=float(y.min()),float(y.max());yrange=max(ymax-ymin,1e-8)
+    weight=1/e**2;total=weight.sum();base=float(weight@y/total)
+    null_chi=float(np.sum(((y-base)/e)**2));nfev=0
+    guard=np.linspace(0,span,max(FIT_DENSE_POINTS_MIN,16*len(x)))
+    centers=np.linspace(0,span,max(2*len(x)-1,3))
+    widths=np.unique(np.clip([wmin,*FIT_WIDTH_STARTS_MHZ,wmax],wmin,wmax))
+    cg,wg=np.meshgrid(centers,widths,indexing="ij");cg=cg.ravel();wg=wg.ravel()
+    T=voigt_profile(x[None,:]-cg[:,None],wg[:,None],wg[:,None])/voigt_profile(0,wg,wg)[:,None]
+    T0=T-(T@weight/total)[:,None]
+    den=np.sqrt(np.maximum((T0*T0)@weight,1e-20))
+    def model(xx,p):
+        a,b,l,h,w=p[1:].reshape(-1,5).T
+        c=np.r_[l,h];aa=np.r_[a,b];ww=np.r_[w,w]
+        V=voigt_profile(xx[None,:]-c[:,None],ww[:,None],ww[:,None])/voigt_profile(0,ww,ww)[:,None]
+        return p[0]+aa@V
+    def seeds(resid,old=None):
+        score=T0@(weight*resid)/den
+        if old is not None:
+            prev=old[1:].reshape(-1,5);cs=np.r_[prev[:,2],prev[:,3]]
+            score[np.min(abs(cg[:,None]-cs[None,:]),axis=1)<max(step*.8,wmin)]=-np.inf
+        groups=[]
+        for side in [cg<mid,cg>mid]:
+            indices=np.flatnonzero(side);indices=indices[np.argsort(score[indices])[::-1]]
+            keep=[]
+            for i in indices:
+                if not np.isfinite(score[i]):continue
+                if any(abs(cg[i]-cg[j])<step*.8 for j in keep):continue
+                keep.append(i)
+                if len(keep)>=FIT_PEAK_STARTS:break
+            groups.append(keep)
+        cand=[]
+        for i in groups[0]:
+            for j in groups[1]:
+                if old is not None:
+                    prev=old[1:].reshape(-1,5)[0]
+                    if abs((cg[i]+cg[j]-prev[2]-prev[3])/2)>FIT_PAIR_MIDPOINT_TOL_MHZ+step:continue
+                a=max(score[i]/den[i],yrange*.02);b=max(score[j]/den[j],yrange*.02)
+                cand.append((score[i]+score[j],np.array([a,b,cg[i],cg[j],(wg[i]+wg[j])/2])))
+        cand.sort(key=lambda v:v[0],reverse=True)
+        return [v[1] for v in cand[:max(6,FIT_PEAK_STARTS)]]
+    def solve(starts,k):
+        nonlocal nfev
+        epsmid=max(1e-7,span*1e-8)
+        lower=np.r_[ymin-yrange,np.tile([0,0,0,mid+epsmid,wmin],k)]
+        upper=np.r_[ymax+yrange,np.tile([4*yrange,4*yrange,mid-epsmid,span,wmax],k)]
+        best=None
+        for p0 in starts:
+            eps=np.maximum((upper-lower)*1e-10,1e-12);p0=np.clip(p0,lower+eps,upper-eps)
+            try:q=least_squares(lambda p:(model(x,p)-y)/e,p0,bounds=(lower,upper),x_scale="jac",max_nfev=350)
+            except (ValueError,RuntimeError,FloatingPointError):continue
+            nfev+=q.nfev
+            if not q.success or not np.isfinite(q.x).all():continue
+            pk=q.x[1:].reshape(-1,5);cs=np.r_[pk[:,2],pk[:,3]]
+            if k==2:
+                if (pk[0,2]-pk[1,2])*(pk[0,3]-pk[1,3])>=0:continue
+                if abs(np.diff((pk[:,2]+pk[:,3])/2)[0])>FIT_PAIR_MIDPOINT_TOL_MHZ:continue
+                if min(abs(np.diff(pk[:,2])[0]),abs(np.diff(pk[:,3])[0]))<max(step*.75,wmin*.5):continue
+            v=model(np.r_[guard,cs],q.x)
+            if v.max()>ymax+FIT_SPIKE_ALLOWANCE*yrange or v.min()<ymin-FIT_SPIKE_ALLOWANCE*yrange:continue
+            chi=float(2*q.cost);bic=chi+(1+5*k)*np.log(len(x))
+            amps=np.r_[pk[:,0],pk[:,1]];ww=np.r_[pk[:,4],pk[:,4]]
+            templates=voigt_profile(x[None,:]-cs[:,None],ww[:,None],ww[:,None])/voigt_profile(0,ww,ww)[:,None]
+            design=np.c_[np.ones(len(x)),templates.T]/e[:,None]
+            cov=np.linalg.pinv(design.T@design)
+            ase=np.sqrt(np.maximum(np.diag(cov)[1:],1e-20))*max(1.,np.sqrt(chi/max(1,len(x)-len(q.x))))
+            significant=bool(np.all(amps>=FIT_SECOND_PAIR_MIN_SIGMA*ase))
+            if k==2 and not significant:continue
+            if best is None or bic<best[0]:best=(bic,chi,q.x,significant)
+        return best
+    first=seeds(y-base)
+    li=np.flatnonzero(x<mid);hi=np.flatnonzero(x>mid)
+    if not len(li) or not len(hi):return empty("missing scan half")
+    l=x[li[np.argmax(y[li])]];h=x[hi[np.argmax(y[hi])]]
+    for w in [wmin,5.,8.]:first.append(np.array([yrange*.6,yrange*.6,l,h,np.clip(w,wmin,wmax)]))
+    best=solve([np.r_[base,v] for v in first],1)
+    if best is None:return empty("no spike-free pair")
+    bic,chi,p,significant=best
+    if len(x)>=14:
+        second=solve([np.r_[p,v] for v in seeds(y-model(x,p),p)],2)
+        if second is not None and second[0]<bic-FIT_BIC_EXTRA:bic,chi,p,significant=second
+    pk=p[1:].reshape(-1,5);pk=pk[np.argsort(-(pk[:,0]+pk[:,1]))]
+    peaks=[];pair_ids=[]
+    for j,(al,ah,l,h,w) in enumerate(pk,1):
+        peaks.extend([[al,origin+l/scale,w/scale],[ah,origin+h/scale,w/scale]]);pair_ids.extend([j,j])
+    peaks=np.array(peaks);pair_ids=np.array(pair_ids);order=np.argsort(peaks[:,1]);peaks=peaks[order];pair_ids=pair_ids[order]
+    al,ah,l,h,w=pk[0];legacy=np.array([al,ah,origin+l/scale,origin+h/scale,w/scale,p[0]])
+    supported=bool(significant and null_chi+np.log(len(x))-bic>FIT_BIC_EXTRA)
+    fitted=multi_voigt(ffull,p[0],peaks)
+    return dict(nv_idx=nv_idx,success=True,message=f"{len(pk)} pair(s); supported={supported}",
+                popt=legacy,peaks=peaks,pair_ids=pair_ids,pair_supported=supported,
+                baseline=float(p[0]),bic=float(bic),n_peaks=len(peaks),
+                fit_dense=multi_voigt(freqs_dense,p[0],peaks),fit_at_data=fitted,
+                chi2=float(chi),red_chi2=float(chi/max(1,len(x)-len(p))),
+                rms_resid=float(np.sqrt(np.mean((yfull[valid]-fitted[valid])**2))),nfev=int(nfev))
 
 
 # ============================================================================
@@ -544,7 +372,9 @@ def _cache_key(file_id, num_nvs, freqs):
         + f"|N={num_nvs}|"
         + f"|width_starts_mhz={FIT_WIDTH_STARTS_MHZ}"
         + f"|width_bounds_mhz={FIT_MIN_WIDTH_MHZ},{FIT_MAX_WIDTH_MHZ}"
-        + f"|spike_allowance={FIT_SPIKE_ALLOWANCE}"
+        + f"|spike_allowance={FIT_SPIKE_ALLOWANCE}|dense={FIT_DENSE_POINTS_MIN}"
+        + f"|reference={FIT_MIN_REF_CONTRAST},{FIT_MIN_REF_SIGMA}|exploratory={FIT_LOW_REFERENCE_EXPLORATORY}|display={DISPLAY_REF_FLOOR}"
+        + f"|bic={FIT_BIC_EXTRA}|starts={FIT_PEAK_STARTS}|pair_mid={FIT_PAIR_MIDPOINT_TOL_MHZ}|second_sigma={FIT_SECOND_PAIR_MIN_SIGMA}"
         + np.array2string(np.asarray(freqs, dtype=float), precision=10)
     )
     return hashlib.sha1(payload.encode("utf-8")).hexdigest()[:16]
@@ -558,6 +388,8 @@ def _cache_path(file_id, num_nvs, freqs):
 
 def save_fit_cache(path, fit_results):
     params = np.vstack([r["popt"] for r in fit_results])
+    peak_offsets = np.r_[0,np.cumsum([len(r["peaks"]) for r in fit_results])]
+    all_peaks = np.concatenate([r["peaks"] for r in fit_results],axis=0)
     fit_dense = np.vstack([r["fit_dense"] for r in fit_results])
     fit_at_data = np.vstack([r["fit_at_data"] for r in fit_results])
     success = np.asarray([r["success"] for r in fit_results], dtype=bool)
@@ -569,6 +401,11 @@ def save_fit_cache(path, fit_results):
     np.savez_compressed(
         path,
         params=params,
+        peak_offsets=peak_offsets, all_peaks=all_peaks,
+        all_pair_ids=np.concatenate([r["pair_ids"] for r in fit_results]),
+        pair_supported=np.array([r["pair_supported"] for r in fit_results]),
+        baseline=np.array([r["baseline"] for r in fit_results]),
+        bic=np.array([r["bic"] for r in fit_results]),
         fit_dense=fit_dense,
         fit_at_data=fit_at_data,
         success=success,
@@ -590,6 +427,11 @@ def load_fit_cache(path):
                 "success": bool(data["success"][i]),
                 "message": "loaded from cache",
                 "popt": data["params"][i],
+                "peaks": data["all_peaks"][data["peak_offsets"][i]:data["peak_offsets"][i+1]],
+                "n_peaks": int(data["peak_offsets"][i+1]-data["peak_offsets"][i]),
+                "pair_ids": data["all_pair_ids"][data["peak_offsets"][i]:data["peak_offsets"][i+1]],
+                "pair_supported": bool(data["pair_supported"][i]),
+                "baseline": float(data["baseline"][i]), "bic": float(data["bic"][i]),
                 "fit_dense": data["fit_dense"][i],
                 "fit_at_data": data["fit_at_data"][i],
                 "chi2": float(data["chi2"][i]),
@@ -825,7 +667,7 @@ def extract_parameters(fit_results, avg_snr):
     bg = params[:, 5]
 
     splitting = np.abs(f2 - f1)
-    contrast = 0.5 * (amp1 + amp2)
+    contrast = np.array([np.mean(r["peaks"][:,0]) if len(r["peaks"]) else np.nan for r in fit_results])
     center = 0.5 * (f1 + f2)
 
     success = np.asarray([r["success"] for r in fit_results], dtype=bool)
@@ -992,7 +834,7 @@ def plot_all_nv_overlay(
         #     )
 
     # Mark the eight target resonances.
-    target_native = _targets_in_native_units(freqs)
+    target_native = _targets_in_native_units(freqs) if SHOW_ORIENTATION_GUIDES else []
     for target in target_native:
         ax.axvline(target, linestyle=":", linewidth=0.9, alpha=0.7)
 
@@ -1051,7 +893,7 @@ def plot_filtered_overlay(freqs, avg_counts, freqs_dense, fit_results, p, out_di
         #     label="Median selected fit",
         # )
 
-    for target in _targets_in_native_units(freqs):
+    for target in (_targets_in_native_units(freqs) if SHOW_ORIENTATION_GUIDES else []):
         ax.axvline(target, linestyle=":", linewidth=0.9, alpha=0.7)
 
     ax.set_xlabel("Frequency")
@@ -1070,7 +912,7 @@ def plot_filtered_overlay(freqs, avg_counts, freqs_dense, fit_results, p, out_di
 def plot_heatmap(freqs, avg_counts, p, out_dir):
     selected_idx = np.flatnonzero(p["filter_selected"])
 
-    if USE_RESONANCE_FILTER_FOR_PLOTS:
+    if USE_RESONANCE_FILTER_FOR_PLOTS and not PLOT_ALL_MEASURED_NVS:
         inds = selected_idx
         suffix = "filtered"
     else:
@@ -1105,14 +947,14 @@ def plot_heatmap(freqs, avg_counts, p, out_dir):
         )
         fig.colorbar(im, ax=ax, label="Normalized NV population")
 
-        for target in _targets_in_native_units(freqs):
+        for target in (_targets_in_native_units(freqs) if SHOW_ORIENTATION_GUIDES else []):
             ax.axvline(target, linestyle=":", linewidth=0.8, alpha=0.7)
 
     ax.set_xlabel("Frequency")
-    ax.set_ylabel("Filtered NVs sorted by fitted f1")
-    ax.set_title(f"ESR population heatmap ({suffix}, N={len(inds)})")
+    ax.set_ylabel("NVs sorted by accepted fitted f1 (unfitted last)")
+    ax.set_title(f"ESR signal heatmap ({suffix}, N={len(inds)})\nLow-reference traces are display-floor normalized")
 
-    save_png(fig, out_dir / "03_resonance_heatmap_filtered.png")
+    save_png(fig, out_dir / f"03_resonance_heatmap_{suffix}.png")
     return fig
 
 
@@ -1227,7 +1069,7 @@ def plot_histograms(p, out_dir, freqs):
         ax.grid(True, alpha=0.25)
 
     # Mark target resonances on f1/f2 histograms.
-    target_native = _targets_in_native_units(freqs)
+    target_native = _targets_in_native_units(freqs) if SHOW_ORIENTATION_GUIDES else []
     for target in target_native:
         axes[0, 0].axvline(target, linestyle=":", linewidth=0.8, alpha=0.7)
         axes[0, 1].axvline(target, linestyle=":", linewidth=0.8, alpha=0.7)
@@ -1374,7 +1216,7 @@ def plot_snr_overview(freqs, avg_snr, p_all, out_dir):
             #         label="Median filtered SNR",
             #     )
 
-            for target in _targets_in_native_units(freqs):
+            for target in (_targets_in_native_units(freqs) if SHOW_ORIENTATION_GUIDES else []):
                 axes[0].axvline(target, linestyle=":", linewidth=0.9, alpha=0.7)
 
             axes[0].set_xlabel("Frequency")
@@ -1425,9 +1267,11 @@ def plot_individual_fits_multipage(
     Save the selected NVs in one multipage vector PDF.
     FILTERED_INDICES=None includes all NVs; otherwise only the listed indices.
     """
-    pdf_path = out_dir / "09_selected_individual_nv_fits.pdf"
+    pdf_path = out_dir / ("09_all_individual_nv_fits.pdf" if PLOT_ALL_MEASURED_NVS
+                          else "09_selected_individual_nv_fits.pdf")
 
-    selected_idx = resolve_filtered_indices(len(avg_counts))
+    selected_idx = (np.arange(len(avg_counts)) if PLOT_ALL_MEASURED_NVS
+                    else resolve_filtered_indices(len(avg_counts)))
 
     rows = int(np.ceil(FITS_PER_PAGE / FIT_GRID_COLS))
 
@@ -1464,33 +1308,25 @@ def plot_individual_fits_multipage(
                     capsize=1.5,
                 )
 
-                if np.any(np.isfinite(fit["fit_dense"])):
+                if fit["success"] and np.any(np.isfinite(fit["fit_dense"])):
                     ax.plot(
                         freqs_dense,
                         fit["fit_dense"],
                         linewidth=1.2,
                     )
 
-                for target in _targets_in_native_units(freqs):
-                    ax.axvline(
-                        target,
-                        linestyle=":",
-                        linewidth=0.45,
-                        alpha=0.4,
-                    )
-
-                f1 = p_all["f1"][nv_idx]
-                f2 = p_all["f2"][nv_idx]
-                e1 = p_all["f1_target_error_mhz"][nv_idx]
-                e2 = p_all["f2_target_error_mhz"][nv_idx]
-
-                ax.set_title(
-                    f"NV {nv_idx} | {f1:.4f}/{f2:.4f} GHz\n"
-                    f"target err={e1:.1f}/{e2:.1f} MHz",
-                    fontsize=8.5,
-                )
+                for amp,center,width in fit["peaks"]:
+                    ax.axvline(center, linestyle=":", linewidth=.8, alpha=.6)
+                if SHOW_ORIENTATION_GUIDES:
+                    for target in _targets_in_native_units(freqs):
+                        ax.axvline(target, linestyle="--", linewidth=.45, alpha=.3)
+                ref_ok = bool(p_all.get("reference_pass", np.ones(len(avg_counts), bool))[nv_idx])
+                ref_val = p_all.get("reference_contrast", np.full(len(avg_counts), np.nan))[nv_idx]
+                status = "reference valid" if ref_ok else "low reference; exploratory"
+                title = f"NV {nv_idx} | {fit['n_peaks']//2} pair(s)\n{status} ({ref_val:.3f})" + ("; weak pair" if not fit["pair_supported"] else "")
+                ax.set_title(title, fontsize=8.5)
                 ax.set_xlabel("Frequency", fontsize=8)
-                ax.set_ylabel("Normalized NV population", fontsize=8)
+                ax.set_ylabel("Normalized signal" if ref_ok else "Floor-normalized signal", fontsize=8)
                 ax.grid(True, alpha=0.2)
                 ax.tick_params(labelsize=7)
 
@@ -1500,7 +1336,7 @@ def plot_individual_fits_multipage(
 
             if len(page_inds):
                 fig.suptitle(
-                    f"Selected ESR fits: {start + 1}–"
+                    f"Measured ESR traces and accepted fits: {start + 1}–"
                     f"{start + len(page_inds)} of {len(selected_idx)}",
                     fontsize=14,
                     y=0.995,
@@ -1606,6 +1442,81 @@ def save_parameter_csvs(p_all, p_filtered, out_dir):
 # MAIN ANALYSIS
 # ============================================================================
 
+def process_resonance_counts_guarded(nv_list, sig_counts, ref_counts):
+    """Original dynamic SCC thresholding, but never normalize an unresolved reference.
+    Keep NV indexing unchanged. Invalid normalized traces are NaN, not clipped data.
+    """
+    sig_states, ref_states = widefield.threshold_counts(
+        nv_list, sig_counts, ref_counts, dynamic_thresh=True
+    )
+    avg, ste, norms = widefield.average_counts(sig_states, ref_states)
+    contrast = norms[1] - norms[0]
+    # Pair references within each run; use run-to-run uncertainty, not independent shots.
+    run_delta = (np.mean(ref_states[..., 1::2], axis=(2, 3))
+                 - np.mean(ref_states[..., 0::2], axis=(2, 3)))
+    if run_delta.shape[1] > 1:
+        ref_se = np.std(run_delta, axis=1, ddof=1) / np.sqrt(run_delta.shape[1])
+    else:
+        ref_se = np.zeros_like(contrast)
+    good = (np.isfinite(contrast) & np.isfinite(ref_se)
+            & (contrast >= FIT_MIN_REF_CONTRAST)
+            & (contrast > FIT_MIN_REF_SIGMA * ref_se))
+    out = np.full_like(avg, np.nan, dtype=float)
+    err = np.full_like(ste, np.nan, dtype=float)
+    out[good] = (avg[good] - norms[0][good, None]) / contrast[good, None]
+    err[good] = ste[good] / contrast[good, None]
+    print(f"SCC reference quality: {good.sum()}/{len(good)} valid; "
+          f"{(~good).sum()} low-reference NVs; exploratory peak fits enabled if configured")
+    # Original floor-regularized normalization, for display ONLY.
+    display_denom = np.maximum(contrast, DISPLAY_REF_FLOOR)
+    display = (avg - norms[0][:, None]) / display_denom[:, None]
+    display_err = ste / display_denom[:, None]
+    display[good] = out[good]
+    display_err[good] = err[good]
+    return out, err, good, contrast, ref_se, display, display_err
+
+
+def export_blind_peaks(freqs, fit_results, ref_good, ref_contrast, out_dir):
+    """One row per discovered peak, and a separate count for every NV."""
+    scale = 1000.0 if _frequency_units_and_width_guess(freqs)[0]=="GHz" else 1.0
+    with (out_dir/"00_all_discovered_peaks.csv").open("w",newline="",encoding="utf-8") as f:
+        writer=csv.writer(f)
+        writer.writerow(["nv_index","peak_index","pair_index","pair_supported","center_GHz","width_MHz","peak_height",
+                         "reference_pass","reference_contrast","fit_status","model_bic"])
+        for i,r in enumerate(fit_results):
+            for j,(a,c,w) in enumerate(r["peaks"],1):
+                writer.writerow([i,j,int(r["pair_ids"][j-1]),r["pair_supported"],c*scale/1000,w*scale,a,bool(ref_good[i]),ref_contrast[i],
+                                 "reference_valid" if ref_good[i] else "exploratory_low_reference",r["bic"]])
+    with (out_dir/"00_peak_count_per_nv.csv").open("w",newline="",encoding="utf-8") as f:
+        writer=csv.writer(f);writer.writerow(["nv_index","n_peaks","n_pairs","pair_supported","reference_pass","bic"])
+        for i,r in enumerate(fit_results):writer.writerow([i,r["n_peaks"],r["n_peaks"]//2,r["pair_supported"],bool(ref_good[i]),r["bic"]])
+    with (out_dir/"00_resonance_pairs.csv").open("w",newline="",encoding="utf-8") as f:
+        writer=csv.writer(f);writer.writerow(["nv_index","pair_index","f1_GHz","f2_GHz","width_MHz","amp1","amp2","reference_pass","pair_supported"])
+        for i,r in enumerate(fit_results):
+            for j in np.unique(r["pair_ids"]):
+                pk=r["peaks"][r["pair_ids"]==j]
+                writer.writerow([i,j,pk[0,1]*scale/1000,pk[1,1]*scale/1000,pk[0,2]*scale,pk[0,0],pk[1,0],bool(ref_good[i]),r["pair_supported"]])
+    fig,ax=plt.subplots(2,1,figsize=(11,8),sharex=True)
+    for flag,label in [(False,"Low reference (exploratory)"),(True,"Reference valid")]:
+        ids=np.flatnonzero(ref_good==flag)
+        xx=[];yy=[]
+        for i in ids:
+            xx.extend([i]*len(fit_results[i]["peaks"]));yy.extend(fit_results[i]["peaks"][:,1]*scale/1000)
+        ax[0].scatter(xx,yy,s=12,alpha=.65,label=label)
+        ax[1].scatter(ids,[fit_results[i]["n_peaks"] for i in ids],s=12,alpha=.65,label=label)
+    ax[0].set(ylabel="Discovered peak center (GHz)",title="Blind peak discovery: all NVs, all peaks")
+    ax[1].set(xlabel="Original NV index",ylabel="Number of peaks")
+    for a in ax:a.grid(alpha=.2);a.legend()
+    save_png(fig,out_dir/"00_all_discovered_peaks.png")
+    fig.savefig(out_dir/"00_all_discovered_peaks.pdf",bbox_inches="tight")
+    if not SHOW_PLOTS:plt.close(fig)
+    (out_dir/"00_blind_fit_README.txt").write_text(
+        "No fixed orientation frequencies are used. One free doublet is attempted for every NV, with a second nested doublet accepted by BIC and branch significance. Weak forced pairs are flagged. "
+        "Low SCC reference fits are exploratory and use floor normalization. The all-discovered-peaks CSV lists every fitted component. "
+        "Legacy f1/f2/width/splitting columns summarize the strongest fitted pair; the resonance-pairs CSV contains both pairs when present. "
+        "Unresolved or noise-dominated features cannot be guaranteed to be recovered.",encoding="utf-8")
+
+
 def analyze(file_ids):
     t0 = time.time()
 
@@ -1613,11 +1524,8 @@ def analyze(file_ids):
     _, nv_list, freqs, sig_counts, ref_counts = load_and_combine(file_ids)
 
     print("\nProcessing thresholded resonance counts...")
-    avg_counts, avg_counts_ste = widefield.process_counts(
-        nv_list,
-        sig_counts,
-        ref_counts,
-        threshold=True,
+    avg_counts, avg_counts_ste, ref_good, ref_contrast, ref_se, display_counts, display_ste = process_resonance_counts_guarded(
+        nv_list, sig_counts, ref_counts
     )
 
     print("Calculating SNR...")
@@ -1628,7 +1536,7 @@ def analyze(file_ids):
     avg_snr = np.asarray(avg_snr, dtype=float)
 
     num_nvs = len(nv_list)
-    NUM_DENSE_POINTS = 4*len(freqs)
+    NUM_DENSE_POINTS = max(FIT_DENSE_POINTS_MIN, 16 * len(freqs))
     freqs_dense = np.linspace(np.nanmin(freqs), np.nanmax(freqs), NUM_DENSE_POINTS)
 
     cache_file = _cache_path(combined_id, num_nvs, freqs)
@@ -1637,7 +1545,9 @@ def analyze(file_ids):
         print(f"[fit-cache] loading {cache_file}")
         fit_results = load_fit_cache(cache_file)
 
-        if len(fit_results) != num_nvs:
+        if (len(fit_results) != num_nvs
+                or any(len(r["fit_dense"]) != len(freqs_dense) for r in fit_results)
+                or (not FIT_LOW_REFERENCE_EXPLORATORY and any(r["success"] and not ref_good[i] for i,r in enumerate(fit_results)))):
             print("[fit-cache] size mismatch; refitting")
             fit_results = None
     else:
@@ -1656,8 +1566,8 @@ def analyze(file_ids):
                 delayed(fit_one_nv)(
                     nv_idx,
                     freqs,
-                    avg_counts,
-                    avg_counts_ste,
+                    display_counts if FIT_LOW_REFERENCE_EXPLORATORY else avg_counts,
+                    display_ste if FIT_LOW_REFERENCE_EXPLORATORY else avg_counts_ste,
                     freqs_dense,
                 )
                 for nv_idx in range(num_nvs)
@@ -1685,9 +1595,16 @@ def analyze(file_ids):
     # p_filtered = subset_parameters(p_all, selected_idx)
 
     p_all = extract_parameters(fit_results, avg_snr)
+    p_all["reference_pass"] = ref_good
+    p_all["reference_contrast"] = ref_contrast
+    p_all["n_peaks"] = np.array([r["n_peaks"] for r in fit_results])
+    p_all["pair_supported"] = np.array([r["pair_supported"] for r in fit_results])
 
     # Use all NVs when FILTERED_INDICES=None, otherwise use the manual subset.
-    selected_idx = resolve_filtered_indices(num_nvs)
+    requested_idx = resolve_filtered_indices(num_nvs)
+    selected_idx = requested_idx[ref_good[requested_idx] & success[requested_idx] & p_all["pair_supported"][requested_idx]]
+    print(f"Manual selection: {len(requested_idx)} requested; {len(selected_idx)} reference-valid peak fits retained")
+    print("Blind peak counts (all NVs):", dict(zip(*np.unique(p_all["n_peaks"],return_counts=True))))
 
     manual_mask = np.zeros(num_nvs, dtype=bool)
     manual_mask[selected_idx] = True
@@ -1745,7 +1662,19 @@ def analyze(file_ids):
             print(f"split ~{target:.3f}: N=0")
 
     out_dir = make_output_dir(combined_id)
+    with (out_dir / "00_reference_quality.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["nv_index", "reference_contrast", "reference_run_se", "reference_pass", "fit_success"])
+        for i in range(num_nvs):
+            writer.writerow([i, ref_contrast[i], ref_se[i], bool(ref_good[i]), bool(success[i])])
     save_parameter_csvs(p_all, p_filtered, out_dir)
+    export_blind_peaks(freqs, fit_results, ref_good, ref_contrast, out_dir)
+    np.savez_compressed(out_dir / "00_all_measured_traces.npz",
+                        freqs=freqs, display_counts=display_counts, display_ste=display_ste,
+                        trusted_counts=avg_counts, trusted_ste=avg_counts_ste,
+                        reference_pass=ref_good, reference_contrast=ref_contrast,
+                        reference_run_se=ref_se)
+    print(f"All {num_nvs} measured NV traces saved; only accepted fits enter trusted fit summaries.")
 
     open_figs = []
 
@@ -1753,7 +1682,7 @@ def analyze(file_ids):
         open_figs.append(
             plot_all_nv_overlay(
                 freqs,
-                avg_counts,
+                display_counts if PLOT_ALL_MEASURED_NVS else avg_counts,
                 freqs_dense,
                 fit_results,
                 p_all,
@@ -1772,7 +1701,7 @@ def analyze(file_ids):
         )
 
     if PLOT_HEATMAP:
-        open_figs.append(plot_heatmap(freqs, avg_counts, p_all, out_dir))
+        open_figs.append(plot_heatmap(freqs, display_counts if PLOT_ALL_MEASURED_NVS else avg_counts, p_all, out_dir))
 
     if PLOT_PARAMETER_DASHBOARD:
         open_figs.append(plot_parameter_dashboard(p_filtered, out_dir))
@@ -1783,7 +1712,8 @@ def analyze(file_ids):
     if PLOT_HISTOGRAMS:
         open_figs.append(plot_histograms(p_filtered, out_dir, freqs))
 
-    open_figs.append(plot_filter_diagnostics(p_all, out_dir))
+    if SHOW_ORIENTATION_GUIDES:
+        open_figs.append(plot_filter_diagnostics(p_all, out_dir))
 
     if PLOT_SNR_OVERVIEW:
         open_figs.append(plot_snr_overview(freqs, avg_snr, p_all, out_dir))
@@ -1791,8 +1721,8 @@ def analyze(file_ids):
     if PLOT_INDIVIDUAL_FITS_PDF:
         plot_individual_fits_multipage(
             freqs,
-            avg_counts,
-            avg_counts_ste,
+            display_counts if PLOT_ALL_MEASURED_NVS else avg_counts,
+            display_ste if PLOT_ALL_MEASURED_NVS else avg_counts_ste,
             freqs_dense,
             fit_results,
             p_all,
@@ -2081,8 +2011,7 @@ if __name__ == "__main__":
     file_ids = ["2026_11_12-15_45_07-johnson-nv0_2026_10_02"]
     
     # new set of NVs after remounting the sample 
-    file_ids = ["2026_12_11-10_29_54-johnson-nv0_2026_10_02"]
+    # file_ids = ["2026_12_11-10_29_54-johnson-nv0_2026_10_02"]
 
     file_ids = ["2026_12_14-11_47_19-johnson-nv0_2026_10_02"]
-    # Run analysis using the final active file_ids assignment above.
     analyze(file_ids)
