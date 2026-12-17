@@ -1274,6 +1274,14 @@ if __name__ == "__main__":
                 "2026_12_12-13_56_35-johnson-nv0_2026_10_02",
                 "2026_12_12-12_16_42-johnson-nv0_2026_10_02",
                  ]
+
+    file_stem = [
+                "2026_12_13-14_21_54-johnson-nv0_2026_10_02",
+                 ]
+    
+    file_stem = [
+                "2026_12_13-14_21_54-johnson-nv0_2026_10_02",
+                 ]
     
     data = dm.get_raw_data(
         file_stem=file_stem,
