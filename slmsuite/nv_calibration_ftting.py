@@ -97,7 +97,7 @@ if __name__ == "__main__":
     kpl.init_kplotlib()
     # Load the image array (replace this with your own method for loading image data)
     data = dm.get_raw_data(
-        file_stem="2026_12_13-14_34_31-johnson-nv0_2026_10_02", load_npz=True
+        file_stem="2026_12_16-20_10_39-johnson-nv0_2026_10_02", load_npz=True
     )
     img_array = np.array(data["img_array"])
     fig, ax = plt.subplots()
@@ -106,9 +106,9 @@ if __name__ == "__main__":
     # List of initial peak yellow coordinates
     initial_peaks = np.array( 
         [
-            [ 36.913,  42.851],
-            [105.734, 280.024],
-            [274.959, 105.042],
+    [ 36.992, 42.953],
+    [105.321, 279.456],
+    [274.554, 104.380],
         ]
         )
     

@@ -762,7 +762,7 @@ if __name__ == "__main__":
     reorder_coords_flag = True  # Set this flag to enable/disable reordering of NVs
     data = dm.get_raw_data(
         # file_stem="2026_03_10-16_56_54-combined_image_array", load_npz=True
-        file_stem="2026_12_11-19_24_48-johnson-nv0_2026_10_02", load_npz=True
+        file_stem="2026_12_16-20_32_28-johnson-nv0_2026_10_02", load_npz=True
     )
     # img_array = data["img_array"]
     img_array = np.array(data["ref_img_array"])
@@ -1034,21 +1034,16 @@ if __name__ == "__main__":
     # readout_fidelity_list = data["readout_fidelity_list"]
     # prep_fidelity_list = data["prep_fidelity_list"]   
     #selected_indices_278459 
-    # include_indices= [
-    # 0, 3, 4, 5, 6, 8, 10, 14, 16, 19,
-    # 24, 27, 28, 29, 31, 33, 34, 35, 43, 45, 46,
-    # 47, 48, 50, 56, 58, 60, 68, 70, 72, 73,
-    # 75, 78, 79, 80, 81, 84, 86, 88, 91, 96,
-    # 101, 103, 106, 107, 108, 110, 118, 120, 121,
-    # 125, 127, 129, 137, 138, 140, 141, 144, 149,
-    # 156, 157, 161, 163, 164, 166, 171,
-    # 172, 173, 178, 179, 181, 184, 185, 187, 188,
-    # 190, 192, 198, 200, 202, 205, 207,
-    # 208, 209, 210, 213, 216, 220, 221, 223, 224,
-    # 227, 234, 239, 240, 241, 243, 245, 246, 247,
-    # 251, 252, 253, 258, 260, 261, 265, 268, 269,
-    # 272, 274, 278, 281, 282, 283, 290, 293, 295,
-    # 296]
+    # include_indices=  [
+    # 0, 2, 3, 7, 11, 12, 13, 16, 17, 20, 24,
+    # 25, 29, 32, 33, 35, 38, 44, 45, 48, 51,
+    # 53, 59, 63, 72, 74, 77, 79, 87, 89, 94,
+    # 96, 97, 99, 100, 101, 106, 107, 108, 109, 111,
+    # 115, 119, 121, 128, 132, 139, 140, 144, 148, 150,
+    # 153, 154, 156, 157, 158, 161, 162, 163, 167, 168,
+    # 170, 174, 176, 179, 180, 181, 183, 185, 189, 191,
+    # 192, 200, 201, 203, 207, 208, 215, 217, 218, 219,
+    # 220, 228, 229, 235, 249, 253, 254]
     
     # include_indice  = [
     #     i
@@ -1091,8 +1086,7 @@ if __name__ == "__main__":
     #     )
     # )
 
-    # aom_voltage = 0.2923
-    aom_voltage = 0.28
+    aom_voltage = 0.2589
     a, b, c = 1.5133e04, 2.6976, -38.63  # UPDATED 2025-09-17
 
     total_power = a * (aom_voltage) ** b + c
@@ -1184,7 +1178,7 @@ if __name__ == "__main__":
     # save_results(
     #     filtered_reordered_coords,
     #     filtered_reordered_spot_weights,
-    #     filename="slmsuite/nv_blob_detection/nv_blob_292nvs_reordered.npz",
+    #     filename="slmsuite/nv_blob_detection/nv_blob_88nvs_reordered.npz",
     # )
 
     # # Plot the original image with circles around each NV
