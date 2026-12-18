@@ -1010,12 +1010,11 @@ if __name__ == "__main__":
     # include_indices =  [i for i, val in enumerate(snr_float) if val >= 0.02]
     
     data_spot_weight = dm.get_raw_data(
-        "2026_12_11-18_40_21-recomputed_summary_w_1_2_2_2026_12_11-18_39_17-optimization_processed_full_2026_12_11-02_14_49-johnson-nv0_2026_10_02"
+        "2026_12_17-08_06_11-recomputed_summary_w_1_1_1"
     )
     spot_weights = data_spot_weight["optimal_weights"]
-    # spot_weights  = data_spot_weight["slm_amplitude_weight"]
     spot_weights = curve_extreme_weights_simple(
-            spot_weights, scaling_factor=1.5
+            spot_weights, scaling_factor=1.0
         )
     spot_weights = np.array(spot_weights)
     print (min(spot_weights), max(spot_weights))
@@ -1175,11 +1174,11 @@ if __name__ == "__main__":
         np.asarray(filtered_reordered_coords, dtype=float),
         3,
     )
-    # save_results(
-    #     filtered_reordered_coords,
-    #     filtered_reordered_spot_weights,
-    #     filename="slmsuite/nv_blob_detection/nv_blob_88nvs_reordered.npz",
-    # )
+    save_results(
+        filtered_reordered_coords,
+        filtered_reordered_spot_weights,
+        filename="slmsuite/nv_blob_detection/nv_blob_88nvs_reordered.npz",
+    )
 
     # # Plot the original image with circles around each NV
     fig, ax = plt.subplots()

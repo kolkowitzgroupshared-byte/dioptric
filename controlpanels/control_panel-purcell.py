@@ -198,7 +198,7 @@ def do_optimize_readout_duration(nv_list):
 
 def do_optimize_readout_amp(nv_list):
     num_steps = 18
-    num_reps = 10
+    num_reps = 11
     num_runs =200
     min_amp = 0.8
     max_amp = 1.2
@@ -2262,6 +2262,24 @@ def do_rqs_single_tone_signed_echo(nv_list, **kwargs):
     from majorroutines.widefield import rqs_single_tone_v2
     return rqs_single_tone_v2.signed_echo(nv_list, **kwargs)
 
+def do_rqs_mask_coherence_calibration(nv_list, **kwargs):
+    """RF-OFF matched X/Y mask coherence; default dry-run."""
+    from majorroutines.widefield import rqs_calibrations
+    return rqs_calibrations.mask_coherence(nv_list, **kwargs)
+
+
+def do_rqs_filter_response_calibration(nv_list, **kwargs):
+    """Signed amplitude/phase response of selected two-pulse masks; default dry-run."""
+    from majorroutines.widefield import rqs_calibrations
+    return rqs_calibrations.filter_response(nv_list, **kwargs)
+
+
+def do_rqs_rf_frequency_calibration(nv_list, **kwargs):
+    """Four-axis signed echo across RF frequencies; default dry-run."""
+    from majorroutines.widefield import rqs_calibrations
+    return rqs_calibrations.rf_frequency(nv_list, **kwargs)
+
+
 def do_rqs_centered_multitone(nv_list, **kwargs):
     """Harvard DC-centered RQS, 60/100/140 kHz, 0.1 V each, 50 us."""
     from majorroutines.widefield import rqs_optimized_tones
@@ -2450,22 +2468,22 @@ if __name__ == "__main__":
     #         scc_amp_list[nv_ind] = round(float(val), 4)
     # print("SCC amps", scc_amp_list)
             
-    # # -------------------------------------------
-    # # durations
-    # # -------------------------------------------
-    # scc_dur_data = dm.get_raw_data(
-    #     file_stem="2026_10_29-12_33_35-optimal_scc_parameters_robust",
-    #     load_npz=True,
-    # )
-    # scc_dur_dict = scc_dur_data["optimal_values"]
-    # # Full list for all NVs
-    # scc_duration_list =[
-    #     round(scc_dur_dict.get(i, scc_dur_dict.get(str(i))), 4)
-    #     for i in range(len(scc_dur_dict))
-    # ]
+    # -------------------------------------------
+    # durations
+    # -------------------------------------------
+    scc_dur_data = dm.get_raw_data(
+        file_stem="2026_12_17-07_20_31-optimal_scc_parameters_robust",
+        load_npz=True,
+    )
+    scc_dur_dict = scc_dur_data["optimal_values"]
+    # Full list for all NVs
+    scc_duration_list =[
+        round(scc_dur_dict.get(i, scc_dur_dict.get(str(i))), 4)
+        for i in range(len(scc_dur_dict))
+    ]
     
     pol_duration_list = [1000] * num_nvs
-    scc_duration_list = [88] * num_nvs
+    # scc_duration_list = [88] * num_nvs
 
     # sys.exit()
     # nv_list[i] will have the ith coordinates from the above lists
@@ -2643,7 +2661,7 @@ if __name__ == "__main__":
         # do_check_readout_fidelity(nv_list)
         # do_optimize_aod_access_time(nv_list)
 
-        do_scc_snr_check(nv_list)
+        # do_scc_snr_check(nv_list)
         # optimize_scc_amp_and_duration(nv_list)
         # do_optimize_scc_duration(nv_list)
         # do_optimize_scc_amp(nv_list)
@@ -2730,6 +2748,9 @@ if __name__ == "__main__":
         # do_rqs_single_tone_signed_echo(nv_list, execute=True)
         # do_rqs_single_tone_v2(nv_list, execute=True)
         # do_rqs_single_tone_phase_sweep(nv_list, execute=True)
+        do_rqs_mask_coherence_calibration(nv_list, execute=True)
+        do_rqs_filter_response_calibration(nv_list, execute=True)
+        do_rqs_rf_frequency_calibration(nv_list, execute=True, frequencies_hz=(16700, 33400, 100000))
         
         # do_check_camera_temp(tolerance_c=1.0, timeout_min=5)
         # for experiment in (do_xy_tone, do_spin_echo_tone):
