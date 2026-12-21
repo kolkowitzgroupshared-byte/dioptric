@@ -2280,6 +2280,159 @@ def do_rqs_rf_frequency_calibration(nv_list, **kwargs):
     return rqs_calibrations.rf_frequency(nv_list, **kwargs)
 
 
+def do_rqs_coherence_optimized(nv_list, *, mode="P2", execute=False,
+                               approve_calibration=False, **kwargs):
+    """P1/P2/P3/P4, fixed RF-OFF M3 calibration. Default dry-run."""
+    from pathlib import Path
+    from majorroutines.widefield import rqs_coherence_optimized as rco
+    calibration = Path(r"\\192.168.0.197\G\nvdata\pc_NVOffice\branch_sc_analysis\rqs\2026_12\2026_12_17_coherence_optimized_P1_P4\calibration_snapshot.csv")
+    kwargs.setdefault("calibration_path", calibration)
+    return rco.run(nv_list, mode=mode, execute=execute,
+                   approve_calibration=approve_calibration, **kwargs)
+
+
+def do_rqs_coherence_comparison(nv_list, *, execute=False,
+                                approve_calibration=False,
+                                run_id="20261217_P2_P3_P4_v1",
+                                repetitions=128, phases_deg=(30.,),
+                                modes=("P2", "P3", "P4")):
+    """Preflight all requested modes, then run serially. Same run_id resumes."""
+    from pathlib import Path
+    import json
+    import hashlib
+    from majorroutines.widefield import rqs_optimized_tones as opt
+    modes = tuple(modes)
+    if not modes or len(set(modes)) != len(modes) or any(m not in ("P1", "P2", "P3", "P4") for m in modes):
+        raise ValueError("Select distinct P1-P4 modes")
+    if execute and not approve_calibration:
+        raise ValueError("Explicit calibration approval required")
+    if not run_id or not all(c.isalnum() or c in "_-" for c in run_id):
+        raise ValueError("Invalid run_id")
+    bundle, _, _ = opt._read("centered_single")
+    root = bundle.parent
+    manifest = root / "calibration_runs" / "mask_coherence" / "20261217_084841_043725" / "manifest.json"
+    cal = json.loads(manifest.read_text())
+    if len(cal["completed"]) != cal["design"]["acquisitions"]:
+        raise RuntimeError("Coherence calibration incomplete")
+    if [nv.name for nv in nv_list] != cal["design"]["nv_names"]:
+        raise RuntimeError("NV list/order differs from coherence calibration; review before acquisition")
+    kwargs = dict(repetitions=repetitions, phases_deg=tuple(phases_deg),
+                  readout="raw", num_reps=2, num_runs=8,
+                  masks_per_block=32, run_id=run_id)
+    plans = {}
+    for mode in modes:
+        d = do_rqs_coherence_optimized(nv_list, mode=mode, execute=False, **kwargs)
+        if d["calibration_sha256"] != "df111f64e7a28305c29c02e09e66404a9877cf351f070dc5fb4b02f99db632a8":
+            raise RuntimeError("M3 calibration snapshot changed; review and revalidate")
+        saved = root / "coherence_optimized_runs" / d["kind"] / run_id / "manifest.json"
+        if saved.exists() and json.loads(saved.read_text())["design"] != d:
+            raise RuntimeError(f"{mode}: resume parameters differ; use a new run_id or original settings")
+        plans[mode] = d
+    if not execute:
+        return plans
+    result = {}
+    for mode in modes:
+        print(f"Starting coherence-aware RQS {mode} | run_id={run_id}", flush=True)
+        result[mode] = do_rqs_coherence_optimized(
+            nv_list, mode=mode, execute=True, approve_calibration=True, **kwargs)
+    return result
+
+
+def do_rqs_p2(nv_list, **kwargs):
+    """Existing 64 masks, optimized repetitions. Default dry-run."""
+    return do_rqs_coherence_comparison(nv_list, modes=("P2",), **kwargs)["P2"]
+
+
+def do_rqs_axis_timing_optimization(nv_list, stage, *, profile="pilot",
+                                    execute=False, repetitions=None,
+                                    timing_verified=False, run_id=None):
+    """E4a sign crossover, E4b randomized timing, E4c nominal IQ underrotation."""
+    from majorroutines.widefield import rqs_axis_timing_optimization as exp
+    run_id = run_id or "20261220_" + stage + "_" + profile + "_v1"
+    state = exp.run(nv_list, stage, profile=profile, execute=execute,
+                    repetitions=repetitions, timing_verified=timing_verified,
+                    run_id=run_id)
+    if execute:
+        from analysis.sc_rqs_work.sc_rqs_axis_timing_optimization_analysis import reduce
+        manifest = exp.root() / stage / profile / "runs" / "calibration" / run_id / "manifest.json"
+        reduce(manifest)
+        if stage == "E4b":
+            from analysis.sc_rqs_work.sc_rqs_E5_design import design
+            design(manifest)
+    return state
+
+
+def do_rqs_pulse_error_mitigation(nv_list, *, execute=False,
+                                    repetitions=128, timing_verified=False,
+                                    run_id="20261219_E3_phase_axes_v1"):
+    """E3: matched all-X / random +/-X / XY4 / XY8 RF-OFF comparison."""
+    from majorroutines.widefield import rqs_pulse_error_mitigation as exp
+    state = exp.calibration(nv_list, execute=execute, repetitions=repetitions,
+                            timing_verified=timing_verified, run_id=run_id)
+    if execute:
+        from analysis.sc_rqs_work.sc_rqs_pulse_error_mitigation_analysis import reduce
+        reduce(exp.root() / "runs" / "calibration" / run_id / "manifest.json")
+    return state
+
+
+def do_rqs_pulse_budget_calibration(nv_list, *, execute=False,
+                                    repetitions=64,
+                                    run_id="20261219_pulse_budget_cal_v1"):
+    """RF-OFF pulse-count QC for parallel and perpendicular preparations."""
+    from majorroutines.widefield import rqs_pulse_budget as exp
+    state = exp.calibration(nv_list, execute=execute, repetitions=repetitions,
+                            run_id=run_id)
+    if execute:
+        exp.analyze(run_id)
+    return state
+
+
+def do_three_way_coherence_calibration(nv_list, *, execute=False,
+                                       repetitions=64, run_id="20261218_3way_cal_v1"):
+    """Independent RF-OFF Hahn, CPMG and randomized two-pulse coherence."""
+    from majorroutines.widefield import rqs_three_way_benchmark as exp
+    state = exp.calibration(nv_list, execute=execute, repetitions=repetitions,
+                            run_id=run_id)
+    if execute:
+        from analysis.sc_rqs_work.sc_rqs_three_way_benchmark_analysis import reduce
+        reduce(exp.root() / "runs" / "calibration" / run_id / "manifest.json")
+    return state
+
+
+def do_hahn_cpmg_vs_rqs(nv_list, *, execute=False, approve_calibration=False,
+                       frequency_hz=16700., phase_deg=30., amp_v=.06,
+                       repetitions=128, num_reps=8, calibration_csv=None,
+                       run_id="20261218_3way_16k7_v1", profile_step_hz=None):
+    """Matched one-tone search, all three protocols in shared duration blocks."""
+    from majorroutines.widefield import rqs_three_way_benchmark as exp
+    state = exp.benchmark(nv_list, execute=execute,
+                          approve_calibration=approve_calibration,
+                          frequency_hz=frequency_hz, phase_deg=phase_deg, amp_v=amp_v,
+                          repetitions=repetitions, num_reps=num_reps,
+                          calibration_csv=calibration_csv, run_id=run_id)
+    if execute:
+        from analysis.sc_rqs_work.sc_rqs_three_way_benchmark_analysis import compare
+        compare(exp.root() / "runs" / "benchmark" / run_id / "manifest.json",
+                profile_step_hz=profile_step_hz)
+    return state
+
+
+def do_rqs_20k(nv_list, **kwargs):
+    """Identical P3 masks with 20 kHz RF, discrimination against 16.7 kHz."""
+    from majorroutines.widefield import rqs_frequency_discrimination
+    return rqs_frequency_discrimination.run(nv_list, **kwargs)
+
+
+def do_rqs_p3(nv_list, **kwargs):
+    """Coherence-optimized 64 masks, uniform repetitions. Default dry-run."""
+    return do_rqs_coherence_comparison(nv_list, modes=("P3",), **kwargs)["P3"]
+
+
+def do_rqs_p4(nv_list, **kwargs):
+    """Joint mask and repetition optimization. Default dry-run."""
+    return do_rqs_coherence_comparison(nv_list, modes=("P4",), **kwargs)["P4"]
+
+
 def do_rqs_centered_multitone(nv_list, **kwargs):
     """Harvard DC-centered RQS, 60/100/140 kHz, 0.1 V each, 50 us."""
     from majorroutines.widefield import rqs_optimized_tones
@@ -2355,7 +2508,7 @@ if __name__ == "__main__":
     magnet_angle = 90
     date_str = "2026_10_02"
     sample_coords = [-0.8, -0.8]
-    z_coord = 0.5  
+    z_coord = 0.4  
     
     config = common.get_config_dict()
     file_path = config["SpatialCalibrations"]["active_nv_coords_path"]
@@ -2407,6 +2560,7 @@ if __name__ == "__main__":
     #     [64.169, 49.395],
     #     [51.004, 61.072],
     # ]
+    
     # -------------------------------------------
     # num_nvs
     # -------------------------------------------
@@ -2420,35 +2574,11 @@ if __name__ == "__main__":
     #     load_npz=True,
     # )
     # threshold_list = threshold_data["threshold"]["single_step_charge_histogram"]
-    # # Convert None/bad values to np.nan
-    # threshold_arr = np.asarray(
-    #     [
-    #         np.nan if val is None else float(val)
-    #         for val in threshold_list
-    #     ],
-    #     dtype=float,
-    # )
 
     threshold_list = [None] * num_nvs
     # -------------------------------------------
     # amplitudes
     # -------------------------------------------
-    charge_pol_amps = [
-        round(
-            widefield.green_qua_amp_fn_2d(green_coords_list[i]),
-            4,
-        )
-        for i in range(num_nvs)
-    ]
-
-    scc_amp_list = [
-        round(
-            widefield.red_qua_amp_fn_2d(red_coords_list[i]),
-            4,
-        )
-        for i in range(num_nvs)
-    ]
-    
     scc_amp_data = dm.get_raw_data(
         file_stem="2026_12_13-23_19_32-optimal_scc_parameters_robust",
         load_npz=True,
@@ -2461,12 +2591,6 @@ if __name__ == "__main__":
         for i in range(len(scc_amp_dict))
     ]
 
-    # Put optimized durations back at the original NV indices
-    # for local_ind, nv_ind in enumerate(selected_inds):
-    #     val = scc_amp_dict.get(local_ind, scc_amp_dict.get(str(local_ind)))
-    #     if val is not None:
-    #         scc_amp_list[nv_ind] = round(float(val), 4)
-    # print("SCC amps", scc_amp_list)
             
     # -------------------------------------------
     # durations
@@ -2569,7 +2693,7 @@ if __name__ == "__main__":
         #     traceback.print_exc()
         #     raise
         
-        do_widefield_image_sample(nv_sig, 50) 
+        # do_widefield_image_sample(nv_sig, 50) 
         # do_widefield_image_sample(nv_sig, 400)
         
 
@@ -2661,7 +2785,7 @@ if __name__ == "__main__":
         # do_check_readout_fidelity(nv_list)
         # do_optimize_aod_access_time(nv_list)
 
-        # do_scc_snr_check(nv_list)
+        do_scc_snr_check(nv_list)
         # optimize_scc_amp_and_duration(nv_list)
         # do_optimize_scc_duration(nv_list)
         # do_optimize_scc_amp(nv_list)
@@ -2748,10 +2872,46 @@ if __name__ == "__main__":
         # do_rqs_single_tone_signed_echo(nv_list, execute=True)
         # do_rqs_single_tone_v2(nv_list, execute=True)
         # do_rqs_single_tone_phase_sweep(nv_list, execute=True)
-        do_rqs_mask_coherence_calibration(nv_list, execute=True)
-        do_rqs_filter_response_calibration(nv_list, execute=True)
-        do_rqs_rf_frequency_calibration(nv_list, execute=True, frequencies_hz=(16700, 33400, 100000))
+        # Completed Dec 17 calibrations (8 + 52 + 12 acquisitions).
+        # do_rqs_mask_coherence_calibration(nv_list, execute=True)
+        # do_rqs_filter_response_calibration(nv_list, execute=True)
+        # do_rqs_rf_frequency_calibration(nv_list, execute=True, frequencies_hz=(16700, 33400, 100000))
+        # do_rqs_p2(nv_list, execute=True, approve_calibration=True, repetitions=128, phases_deg=(30,))
+        # do_rqs_p4(nv_list, execute=True, approve_calibration=True, repetitions=128, phases_deg=(30,))
+        # do_rqs_p3(nv_list, execute=True, approve_calibration=True, repetitions=128, phases_deg=(30,))
+
+        # 20 kHz single-tone discrimination pilot; same 64 physical P3 masks.
+        # Independent Hahn-echo RF calibration at 20 kHz (optional separate run):
+        # do_rqs_rf_frequency_calibration(nv_list, execute=True, frequencies_hz=(20000,))
+        # do_rqs_20k(nv_list, execute=True, approve_calibration=True, repetitions=64, run_id="20261218_P3_20k_pilot")
+        # Full equal-shot comparison:
+        # do_rqs_20k(nv_list, execute=True, approve_calibration=True, repetitions=128, run_id="20261218_P3_20k_full")
+
+        # ===== HAHN ECHO / CPMG / RQS THREE-WAY COMPARISON =====
+        # do_hahn_cpmg_vs_rqs(nv_list, execute=True, approve_calibration=True, frequency_hz=16700, repetitions=128, run_id="20261218_3way_16k7_v1", profile_step_hz=250)
+
+        # ===== PULSE-BUDGET STUDY: RF-OFF SAME-AXIS PULSE TRAINS =====
+        # do_rqs_pulse_budget_calibration(nv_list, execute=True, repetitions=128)
+
+        # ===== E3: MICROWAVE PULSE-ERROR MITIGATION =====
+        # do_rqs_pulse_error_mitigation(nv_list, execute=True, repetitions=128, timing_verified=False)
+        # do_rqs_pulse_error_mitigation(
+        #     nv_list,
+        #     execute=True,
+        #     repetitions=128,
+        #     timing_verified=True
+        # )
         
+        # ===== E4: JOINT TIMING / ROTATION-AXIS OPTIMIZATION =====
+        # Audit each selected stage/profile first, e.g.:
+        # python -m analysis.sc_rqs_work.verify_rqs_E4 E4a pilot
+        # python -m analysis.sc_rqs_work.verify_rqs_E4 E4b pilot
+        # python -m analysis.sc_rqs_work.verify_rqs_E4 E4c pilot
+        # RF OFF. Pilot first; full profile optional.
+        # do_rqs_axis_timing_optimization(nv_list, "E4a", profile="pilot", execute=True, repetitions=128, timing_verified=True)
+        # do_rqs_axis_timing_optimization(nv_list, "E4b", profile="pilot", execute=True, repetitions=64, timing_verified=True)
+        # do_rqs_axis_timing_optimization(nv_list, "E4c", profile="pilot", execute=True, repetitions=64, timing_verified=True)
+
         # do_check_camera_temp(tolerance_c=1.0, timeout_min=5)
         # for experiment in (do_xy_tone, do_spin_echo_tone):
         #     try:

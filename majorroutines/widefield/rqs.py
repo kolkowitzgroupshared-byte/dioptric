@@ -130,7 +130,7 @@ def write_averages_files(data_list, nv_inds=None, ms0_is_nv_minus=False):
     return files
 
 
-def main(nv_list, num_reps, num_runs, bundle_dir, rows=None, phase_cycled=True, tones=None, phase_locked=True):
+def main(nv_list, num_reps, num_runs, bundle_dir, rows=None, phase_cycled=True, tones=None, phase_locked=True, *, sequence_file="rqs.py"):
     """Play the RQS plan and save the raw data.
 
     tones: test field on OPX analog output 1, as a list of (frequency_hz, amp_v, phase_deg);
@@ -144,7 +144,9 @@ def main(nv_list, num_reps, num_runs, bundle_dir, rows=None, phase_cycled=True, 
     ### Some initial setup
 
     pulse_gen = tb.get_server_pulse_gen()
-    seq_file = "rqs.py"
+    if sequence_file not in ("rqs.py", "rqs_phase_axes.py", "rqs_phase_axes_scaled.py"):
+        raise ValueError("Unknown RQS sequence")
+    seq_file = sequence_file
 
     uwave_ind_list = [1]  # iq modulated: needed for the +Y preparation and the analysis phases
     tones = [[float(freq), float(amp), float(phase)] for freq, amp, phase in (tones or [])]
@@ -202,6 +204,7 @@ def main(nv_list, num_reps, num_runs, bundle_dir, rows=None, phase_cycled=True, 
         "phase_cycled": phase_cycled,
         "tones": tones,
         "phase_locked": phase_locked,
+        "sequence_file": seq_file,
     }
 
     # save data
